@@ -119,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function () {
             setButton("is-success", "Berhasil");
             showMessage("Login berhasil. Mengalihkan halaman...", "success");
 
-            window.location.href = "{{ url_for('home') }}";
+            window.location.href = result.redirect_url || "{{ url_for('home') }}";
         } catch (error) {
             showMessage(
                 "Tidak dapat terhubung ke server. Silakan coba lagi.",

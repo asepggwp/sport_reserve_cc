@@ -9,7 +9,7 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from app.database import get_db_connection
-from app.utils import login_required
+from app.utils import login_required, home_for_role
 from app.rate_limit import rate_limit, by_ip, by_ip_and_email
 
 
@@ -23,7 +23,7 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 @auth_bp.route("/login", methods=["GET"])
 def login_page():
     if "user_id" in session:
-        return redirect(url_for("home"))
+        return redirect(home_for_role(session.get("role")))
 
     return render_template("auth/login.html")
 
@@ -149,6 +149,7 @@ def login():
 
     return jsonify({
         "message": "Login berhasil.",
+        "redirect_url": home_for_role(user["role"]),
         "user": {
             "id_user": user["id_user"],
             "nama": user["nama"],

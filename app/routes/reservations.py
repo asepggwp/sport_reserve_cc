@@ -1158,10 +1158,10 @@ def payment_proof(reservation_id):
         abort(404)
 
     is_owner = row["id_user"] == session["user_id"]
-    is_admin = session.get("role") == "admin"
+    is_staff = session.get("role") in ("admin", "front_office")
 
     # 404 (bukan 403) agar keberadaan reservasi orang lain tidak bocor.
-    if not (is_owner or is_admin):
+    if not (is_owner or is_staff):
         abort(404)
 
     key = row["bukti_object_key"]

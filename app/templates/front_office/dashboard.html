@@ -1,0 +1,16 @@
+{% extends "front_office/layout.html" %}
+{% set active_menu = "dashboard" %}
+
+{% block title %}Dashboard - Front Office SportReserve{% endblock %}
+
+{% block content %}
+<section class="admin-section">
+  <div class="container">
+    <div class="booking-header">
+      <span class="section-label">FRONT OFFICE</span>
+      <h1>Halo, {{ session.get('nama') }}</h1>
+      <p>Halaman kerja petugas front office: verifikasi pembayaran dan jadwal harian.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

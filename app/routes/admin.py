@@ -10,7 +10,7 @@ from psycopg.types.json import Json
 
 from app.database import get_db_connection
 from app.routes.reservations import _decorate, _expire_holds
-from app.utils import admin_required, admin_required_page
+from app.utils import admin_required, admin_required_page, roles_required
 
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -388,7 +388,7 @@ def _review_payment(reservation_id, approve, note=None):
     "/reservations/<int:reservation_id>/verify",
     methods=["POST"]
 )
-@admin_required
+@roles_required("admin", "front_office")
 def verify_payment(reservation_id):
     return _review_payment(reservation_id, approve=True)
 
@@ -397,7 +397,7 @@ def verify_payment(reservation_id):
     "/reservations/<int:reservation_id>/reject",
     methods=["POST"]
 )
-@admin_required
+@roles_required("admin", "front_office")
 def reject_payment(reservation_id):
     data = request.get_json(silent=True) or {}
     note = str(data.get("note") or "").strip()

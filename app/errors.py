@@ -69,8 +69,22 @@ def _unavailable_response(error):
     )
 
 
+def _forbidden(error):
+    from flask import session
+    from app.utils import home_for_role
+
+    return (
+        render_template(
+            "errors/403.html",
+            home_url=home_for_role(session.get("role")),
+        ),
+        403,
+    )
+
+
 def register_error_handlers(app):
     app.register_error_handler(psycopg.errors.LockNotAvailable, _busy_response)
     app.register_error_handler(psycopg.errors.QueryCanceled, _busy_response)
     app.register_error_handler(psycopg.OperationalError, _unavailable_response)
     app.register_error_handler(PoolTimeout, _unavailable_response)
+    app.register_error_handler(403, _forbidden)

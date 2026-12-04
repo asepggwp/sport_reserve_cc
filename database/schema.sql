@@ -186,7 +186,7 @@ ALTER TABLE "tarif_lapangan" ADD CONSTRAINT "tarif_lapangan_check" CHECK ((jam_m
 ALTER TABLE "tarif_lapangan" ADD CONSTRAINT "tarif_lapangan_check1" CHECK (((berlaku_sampai IS NULL) OR (berlaku_sampai >= berlaku_mulai)));
 ALTER TABLE "tarif_lapangan" ADD CONSTRAINT "tarif_lapangan_harga_per_jam_check" CHECK ((harga_per_jam > (0)::numeric));
 ALTER TABLE "tarif_lapangan" ADD CONSTRAINT "tarif_lapangan_hari_check" CHECK (((hari >= 1) AND (hari <= 7)));
-ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK (((role)::text = ANY ((ARRAY['admin'::character varying, 'customer'::character varying])::text[])));
+ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK (((role)::text = ANY ((ARRAY['admin'::character varying, 'front_office'::character varying, 'customer'::character varying])::text[])));
 ALTER TABLE "users" ADD CONSTRAINT "users_status_akun_check" CHECK (((status_akun)::text = ANY ((ARRAY['aktif'::character varying, 'nonaktif'::character varying])::text[])));
 
 CREATE INDEX IF NOT EXISTS idx_lapangan_foto ON public.lapangan_foto USING btree (id_lapangan);

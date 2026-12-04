@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Akses Ditolak - SportReserve{% endblock %}
+
+{% block content %}
+<section class="container" style="padding: 80px 20px; text-align: center;">
+  <h1>Akses Ditolak (403)</h1>
+  <p>Akun Anda tidak memiliki izin untuk membuka halaman ini.</p>
+  {% if session.get('user_id') %}
+    <a href="{{ home_url }}" class="btn-register">Ke halaman saya</a>
+  {% else %}
+    <a href="{{ url_for('auth.login_page') }}" class="btn-register">Masuk</a>
+  {% endif %}
+</section>
+{% endblock %}
