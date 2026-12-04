@@ -44,6 +44,8 @@
                 {% if session.get('user_id') %}
                     {% if session.get('role') == 'admin' %}
                     <a href="{{ url_for('admin.dashboard') }}" class="btn-login">Manager</a>
+                    {% elif session.get('role') == 'front_office' %}
+                    <a href="{{ url_for('front_office.dashboard') }}" class="btn-login">Front Office</a>
                     {% endif %}
                     <span class="nav-user">{{ session.get('nama') }}</span>
                     <button type="button" class="btn-register nav-logout" data-logout>Keluar</button>
@@ -117,7 +119,7 @@
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block scripts %}{% endblock %}
 
-    {% if session.get("user_id") and session.get("role") != "admin" %}
+    {% if session.get("user_id") and session.get("role") not in ("admin", "front_office") %}
     <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
     {% endif %}
 
