@@ -1,0 +1,99 @@
+{% extends "admin/layout.html" %}
+{% set active_menu = "reports" %}
+
+{% block title %}Laporan - Manager SportReserve{% endblock %}
+
+{% block content %}
+<section class="admin-section">
+  <div class="container">
+    <div class="booking-header">
+      <span class="section-label">MANAGER</span>
+      <h1>Laporan</h1>
+      <p>Ringkasan pendapatan dan reservasi berdasarkan tanggal main. Periode: {{ period_label }}.</p>
+    </div>
+
+    <nav class="admin-tabs">
+      {% for key, label in periods %}
+      <a
+        href="{{ url_for('admin_reports.report', periode=key) }}"
+        class="admin-tab{% if key == active_period %} active{% endif %}"
+      >{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="admin-stats admin-stats-3">
+      <div class="admin-stat admin-stat-highlight">
+        <span>Pendapatan</span>
+        <strong class="admin-stat-money">{{ revenue|rupiah }}</strong>
+        <small>Reservasi dikonfirmasi dan selesai</small>
+      </div>
+      <div class="admin-stat">
+        <span>Reservasi berhasil</span>
+        <strong>{{ confirmed }}</strong>
+        <small>dari total {{ total }} reservasi</small>
+      </div>
+      <div class="admin-stat">
+        <span>Batal / kedaluwarsa</span>
+        <strong>{{ lost }}</strong>
+        <small>Jadwal dilepas kembali</small>
+      </div>
+    </div>
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Pendapatan per Lapangan</h2>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Lapangan</th>
+            <th>Reservasi berhasil</th>
+            <th>Pendapatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in fields %}
+          <tr>
+            <td><strong>{{ f.nama_lapangan }}</strong></td>
+            <td>{{ f.jumlah }}</td>
+            <td>{{ f.pendapatan|rupiah }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Reservasi per Status</h2>
+    </div>
+    {% if status_rows %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Jumlah</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for label, key, jumlah in status_rows %}
+          <tr>
+            <td>
+              <span class="status-badge status-{{ key }}">{{ label }}</span>
+            </td>
+            <td>{{ jumlah }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="field-empty">
+      <div class="field-empty-icon">📊</div>
+      <h3>Belum ada reservasi pada periode ini</h3>
+      <p>Pilih periode lain untuk melihat laporan.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

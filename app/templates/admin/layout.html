@@ -46,6 +46,12 @@
           <span class="admin-nav-icon">◎</span> Pembayaran
         </a>
         <a
+          href="{{ url_for('admin_reports.report') }}"
+          class="admin-nav-link{% if active_menu == 'reports' %} active{% endif %}"
+        >
+          <span class="admin-nav-icon">▤</span> Laporan
+        </a>
+        <a
           href="{{ url_for('admin_staff.staff_list') }}"
           class="admin-nav-link{% if active_menu == 'staff' %} active{% endif %}"
         >
