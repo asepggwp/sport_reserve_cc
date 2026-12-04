@@ -27,6 +27,12 @@
         >
           <span class="admin-nav-icon">▦</span> Dashboard
         </a>
+        <a
+          href="{{ url_for('front_office.reservation_list') }}"
+          class="admin-nav-link{% if active_menu == 'reservations' %} active{% endif %}"
+        >
+          <span class="admin-nav-icon">☰</span> Reservasi
+        </a>
       </nav>
 
       <div class="admin-sidebar-foot">

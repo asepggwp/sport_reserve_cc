@@ -9,8 +9,152 @@
     <div class="booking-header">
       <span class="section-label">FRONT OFFICE</span>
       <h1>Halo, {{ session.get('nama') }}</h1>
-      <p>Halaman kerja petugas front office: verifikasi pembayaran dan jadwal harian.</p>
+      <p>Verifikasi pembayaran dan pantau jadwal main hari ini.</p>
     </div>
+
+    <div class="admin-stats admin-stats-3">
+      <a
+        class="admin-stat admin-stat-highlight"
+        href="{{ url_for('front_office.reservation_list', status='menunggu') }}"
+      >
+        <span>Perlu verifikasi</span>
+        <strong>{{ counts.get("menunggu", 0) }}</strong>
+        <small>Bukti pembayaran menunggu dicek</small>
+      </a>
+      <a
+        class="admin-stat"
+        href="{{ url_for('front_office.reservation_list', status='ditahan') }}"
+      >
+        <span>Menunggu pembayaran</span>
+        <strong>{{ counts.get("ditahan", 0) }}</strong>
+        <small>Jadwal sedang ditahan</small>
+      </a>
+      <div class="admin-stat">
+        <span>Jadwal hari ini</span>
+        <strong>{{ today|length }}</strong>
+        <small>{{ today_date.strftime("%d-%m-%Y") }}</small>
+      </div>
+    </div>
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Jadwal Hari Ini</h2>
+    </div>
+
+    {% if today %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Jam</th>
+            <th>Lapangan</th>
+            <th>Pelanggan</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in today %}
+          <tr>
+            <td>
+              <strong>
+                {{ item.jam_mulai.strftime("%H:%M") }} -
+                {{ item.jam_selesai.strftime("%H:%M") }}
+              </strong>
+            </td>
+            <td>{{ item.nama_lapangan }}</td>
+            <td>
+              {{ item.nama_pelanggan }}<br />
+              <small>{{ item.no_telepon or item.email }}</small>
+            </td>
+            <td>
+              <span class="status-badge status-{{ item.status_reservasi }}">
+                {{ item.label_reservasi }}
+              </span>
+            </td>
+            <td>
+              <a
+                class="btn-secondary admin-btn-small"
+                href="{{ url_for('front_office.reservation_detail', reservation_id=item.id_reservasi) }}"
+              >
+                Detail
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="field-empty">
+      <div class="field-empty-icon">📅</div>
+      <h3>Belum ada jadwal hari ini</h3>
+      <p>Reservasi yang sudah dikonfirmasi untuk hari ini akan muncul di sini.</p>
+    </div>
+    {% endif %}
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Menunggu Verifikasi</h2>
+      <a
+        class="btn-secondary admin-btn-small"
+        href="{{ url_for('front_office.reservation_list') }}"
+      >
+        Lihat semua reservasi
+      </a>
+    </div>
+
+    {% if pending %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Kode</th>
+            <th>Pelanggan</th>
+            <th>Lapangan</th>
+            <th>Jadwal</th>
+            <th>Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in pending %}
+          <tr>
+            <td>
+              <strong>{{ item.kode_transaksi or "-" }}</strong><br />
+              <small>{{ item.dibuat_wib.strftime("%d-%m-%Y %H:%M") }}</small>
+            </td>
+            <td>
+              {{ item.nama_pelanggan }}<br />
+              <small>{{ item.no_telepon or item.email }}</small>
+            </td>
+            <td>{{ item.nama_lapangan }}</td>
+            <td>
+              {{ item.tanggal.strftime("%d-%m-%Y") }}<br />
+              <small>
+                {{ item.jam_mulai.strftime("%H:%M") }} -
+                {{ item.jam_selesai.strftime("%H:%M") }}
+              </small>
+            </td>
+            <td>{{ item.total_harga|rupiah }}</td>
+            <td>
+              <a
+                class="btn-primary admin-btn-small"
+                href="{{ url_for('front_office.reservation_detail', reservation_id=item.id_reservasi) }}"
+              >
+                Tinjau
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="field-empty">
+      <div class="field-empty-icon">✅</div>
+      <h3>Semua sudah ditinjau</h3>
+      <p>Tidak ada bukti pembayaran yang menunggu verifikasi.</p>
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}
