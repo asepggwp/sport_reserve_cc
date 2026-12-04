@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>{% block title %}Admin - SportReserve{% endblock %}</title>
+  <title>{% block title %}Manager - SportReserve{% endblock %}</title>
 
   <link
     rel="stylesheet"
@@ -17,7 +17,7 @@
     <aside class="admin-sidebar">
       <a href="{{ url_for('admin.dashboard') }}" class="admin-brand">
         SportReserve
-        <small>Panel Admin</small>
+        <small>Panel Manager</small>
       </a>
 
       <nav class="admin-nav">
@@ -45,6 +45,12 @@
         >
           <span class="admin-nav-icon">◎</span> Pembayaran
         </a>
+        <a
+          href="{{ url_for('admin_staff.staff_list') }}"
+          class="admin-nav-link{% if active_menu == 'staff' %} active{% endif %}"
+        >
+          <span class="admin-nav-icon">☺</span> Akun Staf
+        </a>
       </nav>
 
       <div class="admin-sidebar-foot">
@@ -53,7 +59,7 @@
         </a>
         <div class="admin-user">
           <span>{{ session.get('nama') }}</span>
-          <small>Administrator</small>
+          <small>Manager</small>
         </div>
         <button type="button" class="admin-logout" data-logout>Keluar</button>
       </div>

@@ -1,0 +1,191 @@
+{% extends "admin/layout.html" %}
+{% set active_menu = "staff" %}
+
+{% block title %}Akun Staf - Manager SportReserve{% endblock %}
+
+{% block styles %}
+<style>
+  .staff-form input,
+  .staff-form select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #dce5dc;
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--primary);
+    font: inherit;
+    font-size: 13px;
+  }
+  .staff-message { margin-top: 12px; font-size: 13px; font-weight: 600; }
+  .staff-message.error { color: #b42318; }
+  .staff-message.success { color: #1c6b3a; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="admin-section">
+  <div class="container">
+    <div class="booking-header">
+      <span class="section-label">MANAGER</span>
+      <h1>Akun Staf</h1>
+      <p>Kelola akun Manager dan Front Office. Pelanggan mendaftar sendiri lewat halaman Daftar.</p>
+    </div>
+
+    <div class="payment-status-card admin-card-gap">
+      <h2>Tambah Akun Staf</h2>
+      <form id="staffForm" class="staff-form" novalidate>
+        <div class="admin-form-grid">
+          <div class="admin-field">
+            <label for="staffNama">Nama</label>
+            <input type="text" id="staffNama" required />
+          </div>
+          <div class="admin-field">
+            <label for="staffEmail">Email</label>
+            <input type="email" id="staffEmail" required />
+          </div>
+          <div class="admin-field">
+            <label for="staffPassword">Password (min. 8 karakter)</label>
+            <input type="password" id="staffPassword" required autocomplete="new-password" />
+          </div>
+          <div class="admin-field">
+            <label for="staffRole">Peran</label>
+            <select id="staffRole">
+              {% for key, label in roles.items() %}
+              <option value="{{ key }}"{% if key == 'front_office' %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn-primary" id="staffSubmit">Buat Akun</button>
+        </div>
+        <p class="staff-message" id="staffMessage" hidden></p>
+      </form>
+    </div>
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Daftar Staf</h2>
+    </div>
+
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Email</th>
+            <th>Peran</th>
+            <th>Status</th>
+            <th>Dibuat</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in staff %}
+          <tr>
+            <td><strong>{{ u.nama }}</strong>{% if u.id_user == me %} <small>(Anda)</small>{% endif %}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ roles.get(u.role, u.role) }}</td>
+            <td>
+              <span class="status-badge status-{{ 'dikonfirmasi' if u.status_akun == 'aktif' else 'dibatalkan' }}">
+                {{ "Aktif" if u.status_akun == "aktif" else "Nonaktif" }}
+              </span>
+            </td>
+            <td>{{ u.dibuat_wib.strftime("%d-%m-%Y") }}</td>
+            <td>
+              {% if u.id_user != me %}
+              <button
+                type="button"
+                class="btn-secondary admin-btn-small"
+                data-user="{{ u.id_user }}"
+                data-status="{{ 'nonaktif' if u.status_akun == 'aktif' else 'aktif' }}"
+              >
+                {{ "Nonaktifkan" if u.status_akun == "aktif" else "Aktifkan" }}
+              </button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="admin-note">
+      Akun nonaktif tidak bisa login lagi. Sesi yang sedang berjalan baru berakhir saat pengguna keluar.
+    </p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var baseUrl = "{{ url_for('admin_staff.staff_list') }}";
+    var form = document.getElementById("staffForm");
+    var msg = document.getElementById("staffMessage");
+    var submit = document.getElementById("staffSubmit");
+
+    function show(text, type) {
+      msg.textContent = text;
+      msg.className = "staff-message " + type;
+      msg.hidden = false;
+    }
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      submit.disabled = true;
+      msg.hidden = true;
+
+      try {
+        var response = await fetch(baseUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            nama: document.getElementById("staffNama").value,
+            email: document.getElementById("staffEmail").value,
+            password: document.getElementById("staffPassword").value,
+            role: document.getElementById("staffRole").value
+          })
+        });
+        var result = await response.json();
+
+        if (!response.ok) {
+          show(result.message || "Gagal membuat akun.", "error");
+          return;
+        }
+        show(result.message, "success");
+        window.location.reload();
+      } catch (error) {
+        show("Tidak dapat terhubung ke server.", "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-status]");
+      if (!button) return;
+
+      button.disabled = true;
+      try {
+        var response = await fetch(baseUrl + button.dataset.user + "/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ status: button.dataset.status })
+        });
+        var result = await response.json();
+
+        if (!response.ok) {
+          alert(result.message || "Gagal mengubah status.");
+          button.disabled = false;
+          return;
+        }
+        window.location.reload();
+      } catch (error) {
+        alert("Tidak dapat terhubung ke server.");
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endblock %}

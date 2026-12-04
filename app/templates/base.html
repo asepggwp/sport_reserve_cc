@@ -43,7 +43,7 @@
             <div class="nav-actions">
                 {% if session.get('user_id') %}
                     {% if session.get('role') == 'admin' %}
-                    <a href="{{ url_for('admin.dashboard') }}" class="btn-login">Admin</a>
+                    <a href="{{ url_for('admin.dashboard') }}" class="btn-login">Manager</a>
                     {% endif %}
                     <span class="nav-user">{{ session.get('nama') }}</span>
                     <button type="button" class="btn-register nav-logout" data-logout>Keluar</button>

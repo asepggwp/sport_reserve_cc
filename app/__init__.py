@@ -17,6 +17,7 @@ def create_app():
     from app.routes.notifications import notifications_bp
     from app.routes.health import health_bp
     from app.routes.front_office import front_office_bp
+    from app.routes.admin_staff import admin_staff_bp
     from app.routes.field_photos import field_photos_bp, admin_field_photos_bp
 
     app.register_blueprint(auth_bp)
@@ -29,6 +30,7 @@ def create_app():
     app.register_blueprint(notifications_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(front_office_bp)
+    app.register_blueprint(admin_staff_bp)
     app.register_blueprint(field_photos_bp)
     app.register_blueprint(admin_field_photos_bp)
 
