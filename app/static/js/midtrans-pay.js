@@ -35,10 +35,17 @@
       await loadSnap(data.snap_js, data.client_key);
       window.snap.pay(data.token, {
         onSuccess: function () {
-          say("Pembayaran diterima. Reservasi segera dikonfirmasi.", false);
-          document.getElementById("paymentSuccessActions").hidden = false;
+          say("Pembayaran diterima. Membuka detail reservasi...", false);
+          setTimeout(function () {
+            window.location.href = "/reservations/" + id;
+          }, 1500);
         },
-        onPending: function () { say("Menunggu pembayaran selesai.", false); },
+        onPending: function () {
+          say("Menunggu pembayaran selesai. Membuka detail reservasi...", false);
+          setTimeout(function () {
+            window.location.href = "/reservations/" + id;
+          }, 1500);
+        },
         onError: function () { say("Pembayaran gagal. Coba lagi.", true); },
         onClose: function () {
           btn.disabled = false;
