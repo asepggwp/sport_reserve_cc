@@ -51,6 +51,9 @@ Area: `SQL` Backend dan SQL, `SEC` Keamanan, `BUG` Bug fungsi, `JAM` Waktu opera
 | T-13 | BUG | Pop-up notifikasi pelanggan (contoh "Waktu pembayaran habis ... jadwalnya dilepas") muncul lagi di setiap halaman yang dibuka dan tidak bisa ditutup, selama lonceng belum dibuka | `app/static/js/notifications.js` (`toastedId` mulai 0 di tiap halaman) | Punya notifikasi belum dibaca, pindah-pindah halaman | **P2** (UX, dilaporkan Edo, langsung diperbaiki atas permintaan Edo) | Diperbaiki, diuji di browser | `b3ddc9b` | Screenshot Edo (pop-up) | T-14-sesudah-label-dibatalkan.png |
 | T-14 | BUG | Reservasi yang dibatalkan pelanggan menampilkan status pembayaran "Ditolak" padahal nilai di database `gagal`; menyesatkan karena bukan ditolak admin | `app/routes/reservations.py` `STATUS_PEMBAYARAN_LABEL` (`gagal` -> "Ditolak") | Pesan reservasi, batalkan lewat Detail, lihat Status Pembayaran | **P2** (disetujui Edo) | Diperbaiki | `687076d` | `E2-3-setelah-batal-aplikasi.png` | T-14-sesudah-label-dibatalkan.png |
 | T-15 | BUG | Pelanggan yang membayar lewat Midtrans tidak mendapat notifikasi "Pembayaran terverifikasi" di lonceng. Trigger di database hanya membuat notifikasi sukses untuk perubahan `menunggu` ke `dikonfirmasi` (verifikasi manual), sedangkan Midtrans mengubah `ditahan` langsung ke `dikonfirmasi`. Di production, reservasi #13 dan #19 (dibayar Midtrans, dikonfirmasi) tidak punya baris notifikasi | Fungsi `fn_notifikasi_reservasi()` dan trigger `trg_notifikasi_reservasi` di Neon (dev-edo dan production); berkas `database/notifications.sql` di repo berbeda dari yang terpasang | Bayar QRIS Midtrans sampai Dikonfirmasi, lihat lonceng | **P2** (disetujui Edo) | Diperbaiki (dev-edo dan production, 20 Des 2026) | `database/migration_notifikasi_midtrans.sql` | SELECT notifikasi untuk reservasi 13 dan 19 kosong. Sesudah: `uji_t15_notifikasi_midtrans.py` di dev-edo, webhook Midtrans membuat 1 notifikasi "Pembayaran terverifikasi" (sebelumnya 0); suite 202 lulus | Notifikasi #13 dan #19 tidak dibuat ulang (kejadian lampau) |
+| T-16 | BUG | Booking offline kasir (`POST /fo/offline-booking`) selalu error 500 untuk pemesanan yang sah. Query cek bentrok dan INSERT memakai nama kolom `jam_selesi`, padahal kolomnya `jam_selesai`. Sesudah itu masih ada kesalahan kedua: `end_time - start_time` mengurangkan dua objek `time` (TypeError), jadi memperbaiki ejaan saja belum cukup | `app/routes/front_office.py` baris 222, 232, 256 dan penghitungan durasi | Masuk sebagai front office, kirim jadwal valid | **P1** (usulan; fitur utama kasir tidak bisa dipakai, risiko saat demo) | Baru | - | `uji_s12_booking_offline.py`: uji 4, 5, 6 gagal dengan HTTP 500 dan `UndefinedColumn: jam_selesi` | - |
+| T-17 | BUG | Pelanggan offline dicocokkan dengan `WHERE no_telepon = ... OR nama = ... LIMIT 1`. Kasir yang mengetik nama yang sama dengan akun lain (bahkan admin) membuat reservasi menempel ke akun orang itu, dan datanya muncul di riwayatnya | `front_office.py` pencocokan `user_row` | Booking offline dengan nama yang sudah dipakai akun lain | **P2** (usulan) | Baru | - | Terbaca dari kode; diuji setelah T-16 diperbaiki | - |
+| T-18 | BUG | Tiga kelemahan kecil: (1) cek jadwal lewat memakai `datetime.now()` (UTC di Vercel), bukan WIB seperti perbaikan T-07, sehingga jadwal yang sudah lewat sampai 7 jam masih diterima; (2) nama dan nomor telepon tanpa batas panjang, 5000 huruf menyebabkan 500; (3) tabrakan jadwal pada saat bersamaan hanya ditangkap constraint database dan menjadi 500, bukan 409 | `front_office.py` | Booking offline dengan jadwal beberapa jam lalu, nama panjang, atau dua kasir bersamaan | **P3** (usulan) | Baru | - | Uji 8 (nama panjang) menghasilkan 500; poin lain dari kode | - |
 
 Catatan T-01: dibaca dari kode, belum dibuktikan lewat uji. Perlu diulang di
 `dev-edo` sebelum dinilai.
@@ -528,6 +531,22 @@ sungguhan. Hanya dibaca dari kode: kepemilikan sudah diperiksa pada
 `payment-proof`, tipe file belum diuji.
 
 Temuan dari pengecekan ini: T-11, T-12, penguatan T-05.
+
+### S-12. Booking offline kasir, fitur baru dari `main` (21 Desember 2026)
+
+Fitur: kasir front office membuat reservasi untuk pelanggan yang datang langsung (`POST /fo/offline-booking`, status langsung `dikonfirmasi`). Fitur ini masuk ke `main` sesudah uji negatif 43/43, sehingga diuji terpisah di cabang `dev-edo` dengan data fiktif yang dihapus lagi.
+
+| Uji | Hasil |
+|---|---|
+| Tanpa login ditolak | Lulus |
+| Pelanggan biasa ditolak (403) | Lulus |
+| Data tidak lengkap ditolak (400) | Lulus |
+| Jam tidak valid dan tanggal kemarin ditolak (400) | Lulus |
+| Pemesanan sah oleh front office | **Gagal** (HTTP 500, T-16) |
+| Jadwal sama dipesan dua kali | **Gagal** (500, tertutup oleh T-16) |
+| Nama 5000 huruf | **Gagal** (500, T-18) |
+
+Hasil: 5 dari 9 lulus. Kontrol akses aman; fungsi utama rusak karena kesalahan ketik nama kolom. Catatan desain: booking tunai tidak membuat baris `pembayaran`, sehingga tidak masuk halaman Laporan (pendapatan hanya dari pembayaran berhasil); ini dicatat sebagai keterbatasan di D12.
 
 ## Bukti tugas Acep (E1 sampai E7)
 
