@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,6 +16,8 @@ from app.routes.admin import (
 )
 from app.routes.fields import get_fields
 from app.routes.reservations import (
+    HOLD_MINUTES,
+    MIDTRANS_CHANNELS,
     _decorate,
     _expire_holds,
     _get_tariff,
@@ -179,12 +182,26 @@ def _parse_offline_payload(data):
 @front_office_bp.route("/offline-booking", methods=["POST"])
 @roles_required("front_office")
 def offline_booking():
-    """Buat booking offline (bayar tunai di kasir lapangan futsal).
+    """Buat booking offline oleh kasir.
 
-    Reservasi langsung berstatus 'dikonfirmasi' tanpa pembayaran,
-    sehingga langsung tercatat dan terlihat di halaman front office.
+    metode "tunai" (bawaan): reservasi langsung 'dikonfirmasi' tanpa
+    pembayaran online. metode MIDTRANS_QRIS / MIDTRANS_BCA_VA: reservasi
+    'ditahan' selama HOLD_MINUTES dengan pembayaran 'menunggu'; klien lalu
+    membuka Snap lewat /midtrans/token/<id> dan webhook yang mengonfirmasi.
     """
     data = request.get_json(silent=True) or {}
+
+    metode = str(data.get("metode") or "tunai").strip()
+    if metode.lower() == "tunai":
+        metode = "tunai"
+    else:
+        metode = metode.upper()
+        if metode not in MIDTRANS_CHANNELS:
+            return jsonify({
+                "success": False,
+                "message": "Metode pembayaran tidak valid."
+            }), 400
+    is_tunai = metode == "tunai"
 
     parsed = _parse_offline_payload(data)
     if parsed is None:
@@ -276,7 +293,9 @@ def offline_booking():
                     )
                     VALUES (
                         %s, %s, %s, %s, %s,
-                        %s, %s, %s, 'dikonfirmasi', NULL
+                        %s, %s, %s, %s,
+                        CASE WHEN %s THEN NULL
+                             ELSE NOW() + (%s * INTERVAL '1 minute') END
                     )
                     RETURNING id_reservasi;
                 """, (
@@ -288,17 +307,50 @@ def offline_booking():
                     duration,
                     harga_per_jam,
                     total,
+                    "dikonfirmasi" if is_tunai else "ditahan",
+                    is_tunai,
+                    HOLD_MINUTES,
                 ))
 
                 reservation_id = cur.fetchone()["id_reservasi"]
+
+                kode_transaksi = None
+                if not is_tunai:
+                    kode_transaksi = "RSV-{}-{}".format(
+                        tanggal.strftime("%Y%m%d"),
+                        secrets.token_hex(3).upper()
+                    )
+                    cur.execute("""
+                        INSERT INTO pembayaran (
+                            id_reservasi,
+                            kode_transaksi,
+                            metode_pembayaran,
+                            channel_pembayaran,
+                            jumlah_pembayaran,
+                            status_pembayaran
+                        )
+                        VALUES (%s, %s, 'QRIS', %s, %s, 'menunggu');
+                    """, (reservation_id, kode_transaksi, metode, total))
     except ExclusionViolation:
         return jsonify({
             "success": False,
             "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
         }), 409
 
+    if not is_tunai:
+        return jsonify({
+            "success": True,
+            "message": "Booking dibuat. Selesaikan pembayaran di jendela Midtrans.",
+            "requires_payment": True,
+            "reservation": {
+                "id": reservation_id,
+                "kode_transaksi": kode_transaksi,
+            },
+        }), 201
+
     return jsonify({
         "success": True,
         "message": "Booking offline berhasil dibuat. Bayar tunai di kasir lapangan futsal.",
+        "requires_payment": False,
         "reservation": {"id": reservation_id},
     }), 201

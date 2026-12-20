@@ -8979,3 +8979,13 @@ body.front-office .admin-sidebar {
 body.admin-dark .dark-page {
   margin-top: 0;
 }
+
+/* Pilihan metode pembayaran di halaman gelap (booking offline kasir). */
+body.admin-dark .method-choice {
+  color: var(--text);
+}
+
+body.admin-dark .method-choice:has(input:checked) {
+  background: rgba(200, 241, 105, 0.12);
+  border-color: var(--volt, #c8f169);
+}
