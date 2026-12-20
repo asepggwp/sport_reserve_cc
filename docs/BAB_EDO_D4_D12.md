@@ -99,7 +99,7 @@ temuan Midtrans ada di S-9.*
 | 1 | Password dan DATABASE_URL tidak ditulis di kode atau GitHub | Lulus. 33 commit di semua branch diperiksa: tidak ada rahasia asli, `.env` tidak pernah masuk Git, `.env.example` hanya berisi contoh | S-1 di `TEMUAN_BUG.md` |
 | 2 | Koneksi database memakai TLS | Lulus. URL koneksi aplikasi berisi `sslmode=require`; server menolak koneksi tanpa TLS dengan pesan "connection is insecure (try using sslmode=require)". Dibuktikan di cabang `dev-edo`; production memakai penyedia dan pengaturan yang sama (dicatat di `OPERASIONAL.md`, nilai di Vercel tersembunyi sehingga tidak diperiksa langsung) | Uji 20 Des 2026 |
 | 3 | SQL dibangun dengan parameter | Lulus. Semua query memakai parameter, tidak ada penggabungan input | S-2 |
-| 4 | Semua input diperiksa ulang di server | Lulus. Uji negatif di URL publik: 43 uji, 43 lulus; perbaikan T-04, T-05, T-06, T-11, T-12 | `D9-URL-publik-...-2-43-dari-43.png` |
+| 4 | Semua input diperiksa ulang di server | Lulus. Uji negatif di URL publik: 51 uji, 51 lulus (termasuk booking offline kasir); perbaikan T-04, T-05, T-06, T-11, T-12 | `D9-URL-publik-...-2-43-dari-43.png` |
 | 5 | Error rinci di log, pengguna mendapat pesan umum | Lulus. Mode debug dimatikan (T-02); kesalahan server hanya menampilkan "Terjadi kesalahan pada server", rincian tercatat di Runtime Logs Vercel | T-02, `OPERASIONAL.md` |
 | 6 | Data fiktif dan akses administrasi dibatasi | Lulus. Seluruh akun dan data uji fiktif (`uji-neg-*@loadtest.local`) dan dihapus setelah uji; halaman dan API admin menolak pengguna lain (403) | S-3, uji R1 sampai R11 |
 
@@ -116,7 +116,7 @@ Bila kredensial telanjur terunggah, rotasi password dan pembersihan riwayat dipe
 | Validasi input | Perbaikan T-04, T-05, T-06, T-11, T-12 (500 menjadi 400) |
 | Sesi akun nonaktif | Perbaikan T-01 |
 
-**Temuan dan perbaikan (14 temuan).**
+**Temuan dan perbaikan (18 temuan).**
 
 | ID | Temuan | Tingkat | Status |
 |---|---|---|---|
@@ -132,12 +132,23 @@ Bila kredensial telanjur terunggah, rotasi password dan pembersihan riwayat dipe
 | T-10 | Log tanpa indeks | P2 | Diterapkan di production |
 | T-13 | Pop-up notifikasi muncul berulang | P2 | Diperbaiki |
 | T-14 | Label pembayaran "Ditolak" menyesatkan | P2 | Diperbaiki |
+| T-15 | Pembayaran Midtrans tidak memicu notifikasi lonceng | P2 | Diperbaiki di production; menunggu uji bayar ulang |
+| T-16 | Booking offline kasir selalu error 500 (kolom salah ketik) | P1 | Diperbaiki, terbukti di URL publik |
+| T-17 | Booking offline menempel ke akun lain dengan nama sama | P2 | Diperbaiki, terbukti |
+| T-18 | Booking offline: jam UTC, input tanpa batas, tabrakan menjadi 500 | P3 | Diperbaiki, terbukti |
 
 **Uji negatif di URL publik setelah merge (20 Des 2026).** 43 uji (peran, kepemilikan, asal
 request, validasi, form admin): **43 lulus, 0 temuan**
 (`D9-URL-publik-sesudah-merge-matriks-uji-negatif-1.png`, `...-2-43-dari-43.png`).
 Percobaan pertama, sebelum deploy diperbarui, menemukan 6 temuan lama; itu bukti uji
 benar-benar mendeteksi kode lama.
+
+**Putaran kedua (21 Des 2026), fitur booking offline kasir.** Fitur ini masuk ke `main` sesudah
+uji di atas, sehingga diaudit terpisah (S-12): kontrol akses aman, tetapi pemesanan yang sah
+menghasilkan error 500 (T-16). Sesudah perbaikan T-16 sampai T-18 dan deploy, uji negatif di
+URL publik ditambah 8 uji booking offline: **51 uji, 51 lulus, 0 temuan**. Data uji dihapus dari
+production. Catatan desain: booking tunai tidak membuat data pembayaran sehingga tidak masuk
+halaman Laporan (dicatat sebagai keterbatasan di D12).
 
 **Batas pengecekan.** Berbasis pola teks dan uji otomatis; alur pembayaran Sandbox sungguhan
 dan unggah ke storage tidak termasuk (lihat D12).
@@ -186,6 +197,7 @@ T-10 (rencana eksekusi memakai indeks, bukan pindai penuh).
 | Penjadwal latar untuk hold | Hold dilepas saat ada permintaan, bukan oleh job terjadwal | Status `kedaluwarsa` baru tampil setelah akses berikutnya | Vercel Cron |
 | Uji unggah foto dan bukti ke storage | Storage dipakai bersama tim, tidak diuji agar data tim tidak terganggu | Jalur unggah tidak tercakup uji otomatis | Uji di bucket terpisah |
 | Pembayaran Sandbox | Mode Sandbox, bukan transaksi uang nyata | Tidak ada uang sungguhan yang bergerak | Ganti ke mode produksi setelah verifikasi akun |
+| Booking tunai kasir tidak masuk Laporan | Booking offline berstatus dikonfirmasi tanpa baris pembayaran; laporan menghitung pembayaran berhasil | Pendapatan tunai tidak tampil di halaman Laporan | Catat pembayaran tunai saat booking offline |
 | Jam tutup maksimal 23:59 | Batas desain tipe `time` | Jadwal tidak bisa melewati tengah malam | Pecah menjadi dua jadwal |
 | Batas paket gratis | Vercel Hobby: rollback terbatas; Neon: kuota gratis | Pemulihan dan skala terbatas | Naik paket bila dipakai sungguhan |
 | Kesamaan kunci Midtrans dan mode produksi | Nilai bertanda Sensitive, tidak bisa diperiksa dari dashboard | Bila kunci berbeda, webhook asli ditolak (aman, konfirmasi hanya lewat polling) | Asep pastikan nilainya sama dan `MIDTRANS_IS_PRODUCTION=false` |
