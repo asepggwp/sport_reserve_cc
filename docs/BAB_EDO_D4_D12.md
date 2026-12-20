@@ -145,11 +145,11 @@ database uji, bukan production.
 | T01 | Jadwal valid dan kosong | Reservasi dibuat, kode `RSV-20261221-627369` diterima, status ditahan | Lulus (uji lokal ke database uji) | `E2-1-setelah-pesan-aplikasi.png` |
 | T02 | Jadwal bentrok | Satu berhasil, satu ditolak dengan pesan "Jadwal sudah dipesan"; tanpa data ganda | Lulus (uji lokal) | `E1-E4-bentrok-pesan-ramah-dan-masa-tahan.png` |
 | T03 | Data wajib kosong | Isi kosong, tanpa metode, durasi tidak valid: HTTP 400 | Lulus (URL publik) | `D9-URL-publik-...-1.png` (V1 sampai V7) |
-| T04 | Pembatalan | Status `dibatalkan`, tampilan sama dengan database. Pemesanan ulang jadwal yang sama **(isi)** | Sebagian | `E2-3-setelah-batal-aplikasi.png`, `E2-3-setelah-batal-select.png` |
+| T04 | Pembatalan | Dibatalkan (database `dibatalkan`); jadwal yang sama langsung bisa dipesan lagi (201), tanpa data ganda | Lulus (uji lokal ke database uji) | `E2-3-setelah-batal-aplikasi.png`, `E2-3-setelah-batal-select.png`, `T04-batal-lalu-pesan-ulang-lulus.png` |
 | T05 | Kode transaksi salah | **(isi)** | Belum diuji | - |
-| T06 | Webhook signature palsu | HTTP 403 "Signature tidak valid"; diuji lokal, ulangi di URL publik **(isi)** | Lulus (lokal) | S-9 di `TEMUAN_BUG.md` |
+| T06 | Webhook signature palsu | HTTP 403 "Signature tidak valid"; tanpa perubahan data. Diuji lokal dan di URL publik (20 Des 2026) | Lulus | S-9 di `TEMUAN_BUG.md` (lokal); uji URL publik tercatat di log sesi |
 | T07 | Pembayaran otomatis berhasil (Sandbox) | **(isi)** (bagian Asep) | Belum diuji | - |
-| T08 | Webhook kejadian sama dua kali | Dijaga `UNIQUE (event_reference)`; uji kirim ulang **(isi)** | Sebagian | S-9, S-10 |
+| T08 | Webhook kejadian sama dua kali | Kiriman ke-1: reservasi `dikonfirmasi`, pembayaran `berhasil`. Kiriman ke-2: HTTP 200 "Notifikasi sudah diproses"; baris `pembayaran_log` tetap 1, status tidak berubah | Lulus (uji lokal, kunci uji) | `T08-webhook-ganda-diproses-sekali.png` |
 | T09 | Akses lintas peran | Pelanggan dan staf ditolak 403; pelanggan B tidak bisa melihat atau membatalkan reservasi A (404); kontrol sah 200 | Lulus (URL publik) | `D9-URL-publik-...-1.png`, `...-2-43-dari-43.png` |
 | T10 | Laporan keuangan cocok dengan database | **(isi)** (bagian Asep) | Belum diuji | - |
 
