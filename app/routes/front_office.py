@@ -79,9 +79,7 @@ def dashboard():
 @roles_required_page("front_office")
 def reservation_list():
     valid_filters = {key for key, _ in STATUS_FILTERS}
-    active_status = request.args.get("status", DEFAULT_FILTER)
-    if active_status not in valid_filters:
-        active_status = DEFAULT_FILTER
+    requested_status = request.args.get("status")
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
@@ -92,6 +90,16 @@ def reservation_list():
                 row["status_reservasi"]: row["jumlah"]
                 for row in cur.fetchall()
             }
+
+            if requested_status in valid_filters:
+                active_status = requested_status
+            elif counts.get(DEFAULT_FILTER, 0) > 0:
+                active_status = DEFAULT_FILTER
+            else:
+                # Pembayaran Midtrans langsung 'dikonfirmasi', sehingga
+                # 'Perlu verifikasi' sering kosong; tampilkan yang sudah
+                # dikonfirmasi agar halaman tidak terlihat kosong.
+                active_status = "dikonfirmasi"
 
             query = SQL_ADMIN_SELECT
             params = ()
