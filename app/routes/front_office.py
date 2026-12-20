@@ -200,12 +200,12 @@ def offline_booking():
         with conn.cursor() as cur:
             _expire_holds(cur)
 
-            # Pelanggan offline dicocokkan ke akun yang sudah ada
+            # Pelanggan offline dicocokkan ke akun customer lewat nomor telepon saja
             # (mis. data pelanggan dari form offline); jika tidak ada,
             # tetap memakai akun front office (kasir mencatat di strada).
             cur.execute(
-                "SELECT id_user FROM users WHERE no_telepon = %s OR nama = %s LIMIT 1;",
-                (no_telepon, nama),
+                "SELECT id_user FROM users WHERE no_telepon = %s AND role = 'customer' LIMIT 1;",
+                (no_telepon,),
             )
             user_row = cur.fetchone()
             if user_row is not None:
