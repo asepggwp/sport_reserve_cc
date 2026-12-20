@@ -15,7 +15,7 @@ pemesanan (`reservasi`, `detail_pertandingan`, `reservasi_log`), pembayaran
 (`notifikasi`, `log_aktivitas`). Gambar ERD dibuat otomatis dari skema aktual, bukan digambar
 tangan, sehingga selalu sama dengan database.
 
-**ERD final.** `ERD_SportReserve.svg` (layar: `E6-ERD-final-layar.png`).
+**ERD final.** Gambar ERD ada di bagian "Bukti tangkapan layar" bab ini (diambil dari skema database aktual).
 
 **Relasi utama.**
 
