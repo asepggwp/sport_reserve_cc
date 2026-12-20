@@ -55,6 +55,7 @@ SQL_ADMIN_SELECT = """
         p.bukti_object_key,
         p.catatan_admin,
         p.channel_pembayaran,
+        p.metode_pembayaran,
         p.diverifikasi_pada AT TIME ZONE 'Asia/Jakarta' AS diverifikasi_wib
     FROM reservasi r
     JOIN lapangan l ON l.id_lapangan = r.id_lapangan
@@ -62,7 +63,7 @@ SQL_ADMIN_SELECT = """
     LEFT JOIN LATERAL (
         SELECT id_pembayaran, kode_transaksi, status_pembayaran,
                bukti_object_key, catatan_admin, channel_pembayaran,
-               diverifikasi_pada
+               metode_pembayaran, diverifikasi_pada
         FROM pembayaran
         WHERE id_reservasi = r.id_reservasi
         ORDER BY id_pembayaran DESC
