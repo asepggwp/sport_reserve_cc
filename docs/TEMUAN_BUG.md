@@ -597,8 +597,8 @@ Sumber rinci: bagian S-1 sampai S-11. Tingkat: P0 mendesak, P1 tinggi, P2 sedang
 | Penjadwal latar untuk hold kedaluwarsa | Hold dilepas saat ada permintaan (`_expire_holds`), bukan oleh job terjadwal | Status kedaluwarsa baru tampil setelah ada akses berikutnya | Cron/Vercel Cron |
 | Indeks log (T-10) di production | Perubahan skema butuh izin Acep | Query riwayat log lebih lambat saat data besar | Terapkan `migration_indeks_log.sql` setelah dicoba di Neon branch |
 | Uji unggah foto/bukti ke storage | Storage S3 dipakai bersama, tidak diuji agar data tim tidak terganggu | Jalur unggah tidak tercakup uji otomatis | Uji di bucket terpisah |
-| Zona waktu production belum dibuktikan | Perbaikan T-07 memakai WIB eksplisit sehingga tidak bergantung server | Tidak ada, hanya belum diverifikasi langsung | Asep cek TZ Vercel |
-| Kunci Midtrans: SERVER_KEY dan SIGNATURE_KEY | Belum dikonfirmasi apakah dua nilai itu dipisah di Vercel | Bila berbeda, webhook asli ditolak (aman, tetapi konfirmasi hanya lewat polling status) | Asep pastikan isi keduanya sama |
+| Zona waktu production belum dibuktikan | Perbaikan T-07 memakai WIB eksplisit sehingga tidak bergantung server | Tidak ada. Daftar variabel Vercel (13 buah) tidak memuat `TZ`, jadi zona waktu bawaan Vercel (UTC) berlaku; T-07 sudah memakai WIB eksplisit | Tidak perlu tindakan (`E7-vercel-daftar-variabel-lingkungan.png`) |
+| Kunci Midtrans: SERVER_KEY dan SIGNATURE_KEY | Belum dikonfirmasi apakah dua nilai itu dipisah di Vercel | Bila berbeda, webhook asli ditolak (aman, tetapi konfirmasi hanya lewat polling status) | Nilai bertanda Sensitive sehingga tidak bisa dibandingkan dari dashboard; Asep pastikan isi keduanya sama, dan `MIDTRANS_IS_PRODUCTION` bernilai `false` (Sandbox) untuk demo |
 | Jam tutup maksimal 23:59 | Batas desain kolom `time` | Tidak bisa jadwal melewati tengah malam | Pecah dua jadwal bila diperlukan |
 
 ## Changelog perbaikan (E5)
