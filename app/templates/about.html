@@ -3,10 +3,11 @@
 {% block title %}Tentang - SportReserve{% endblock %}
 
 {% block content %}
-<section class="listing-hero">
+<div class="dark-page">
+
+<section class="listing-hero listing-hero--dark">
   <div class="container">
-    <span class="section-label">TENTANG KAMI</span>
-    <h1>Kami Bikin Booking Futsal Jadi Sederhana.</h1>
+    <h1>Kami bikin booking futsal jadi sederhana.</h1>
     <p>
       SportReserve lahir dari masalah yang akrab buat pemain futsal: jadwal
       tabrakan, kabar lapangan kosong yang tidak jelas, dan konfirmasi yang
@@ -26,7 +27,6 @@
 <section class="about-block">
   <div class="container about-split">
     <div>
-      <span class="section-label">MASALAH</span>
       <h2>Dulu</h2>
       <ul class="about-list about-list-old">
         <li>Tanya jadwal lewat chat dan menunggu balasan.</li>
@@ -35,7 +35,6 @@
       </ul>
     </div>
     <div>
-      <span class="section-label">SOLUSI</span>
       <h2>Sekarang</h2>
       <ul class="about-list about-list-new">
         <li>Jam kosong langsung terlihat di halaman lapangan.</li>
@@ -48,7 +47,6 @@
 
 <section class="about-block about-block-alt">
   <div class="container">
-    <span class="section-label">YANG KAMI PEGANG</span>
     <h2 class="about-title">Tiga prinsip layanan</h2>
     <div class="about-cards">
       <article class="about-card">
@@ -72,7 +70,6 @@
 
 <section class="about-block">
   <div class="container about-faq">
-    <span class="section-label">PERTANYAAN UMUM</span>
     <h2 class="about-title">FAQ</h2>
     <details>
       <summary>Berapa lama jadwal ditahan?</summary>
@@ -91,9 +88,10 @@
 
 <section class="cta-band">
   <div class="container">
-    <span class="section-label">SIAP BERMAIN</span>
     <h2>Cari lapangan dan pesan sekarang.</h2>
     <a href="{{ url_for('fields.list_fields') }}" class="btn-accent">Lihat Lapangan</a>
   </div>
 </section>
+
+</div>
 {% endblock %}

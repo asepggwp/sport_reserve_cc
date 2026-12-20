@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 
 from flask import Flask, render_template
 from app.config import Config
@@ -14,8 +15,15 @@ def _configure_logging():
     )
 
 
+def _register_mimetypes():
+    # Runtime Vercel tidak punya /etc/mime.types, sehingga Python tidak
+    # mengenal .webp dan Flask mengirimnya sebagai application/octet-stream.
+    mimetypes.add_type("image/webp", ".webp")
+
+
 def create_app():
     _configure_logging()
+    _register_mimetypes()
     app = Flask(__name__)
     app.config.from_object(Config)
     register_security(app)

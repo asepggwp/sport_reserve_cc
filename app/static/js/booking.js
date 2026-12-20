@@ -47,6 +47,52 @@ document.addEventListener("DOMContentLoaded", function () {
   const bookingNotes = document.getElementById("bookingNotes");
 
   // ==========================================
+  // VALIDASI KAPASITAS JUMLAH PEMAIN (MAKS 30)
+  // ==========================================
+
+  const MAX_PLAYERS = 30;
+  const playerValidators = new Map();
+
+  function validatePlayerCount(input) {
+    const error = playerValidators.get(input);
+    const value = Number(input.value);
+
+    if (input.value !== "" && Number.isFinite(value) && value > MAX_PLAYERS) {
+      error.textContent =
+        "Kapasitas lebih dari " + MAX_PLAYERS + " pemain.";
+      error.hidden = false;
+      input.classList.add("is-invalid");
+      input.setAttribute("aria-invalid", "true");
+      return false;
+    }
+
+    error.textContent = "";
+    error.hidden = true;
+    input.classList.remove("is-invalid");
+    input.removeAttribute("aria-invalid");
+    return true;
+  }
+
+  function setupPlayerCapacity(input) {
+    const error = document.createElement("small");
+    error.className = "field-error";
+    error.hidden = true;
+    error.setAttribute("role", "alert");
+    error.id = input.id + "Error";
+
+    input.insertAdjacentElement("afterend", error);
+    input.setAttribute("aria-describedby", error.id);
+
+    playerValidators.set(input, error);
+
+    input.addEventListener("input", function () {
+      validatePlayerCount(input);
+    });
+  }
+
+  [trainingPlayers, teamAPlayers, teamBPlayers].forEach(setupPlayerCapacity);
+
+  // ==========================================
   // ELEMEN TAHAP 3
   // ==========================================
 
@@ -113,6 +159,8 @@ document.addEventListener("DOMContentLoaded", function () {
   let pendingSlot = null;
   let savedPaymentData = null;
   let savedReservationData = null;
+  let heldReservationId = null;
+  let holdingSlot = false;
 
   const STORAGE_KEY = "sportreserve-booking-" + fieldId;
 
@@ -297,6 +345,11 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       return await response.json();
     } catch {
+      if (response.status === 503) {
+        throw new Error(
+          "Server sedang tidak tersedia. Silakan coba lagi nanti.",
+        );
+      }
       throw new Error("Respons server tidak dapat dibaca.");
     }
   }
@@ -412,6 +465,12 @@ document.addEventListener("DOMContentLoaded", function () {
     saveState();
   }
 
+  function syncConfirmButton() {
+    const channel = window.PaymentMethods ? PaymentMethods.selected() : null;
+
+    confirmButton.disabled = reservationCreated || loading || !channel;
+  }
+
   // ==========================================
   // RINGKASAN JADWAL
   // ==========================================
@@ -434,7 +493,59 @@ document.addEventListener("DOMContentLoaded", function () {
       : formatRupiah(0);
   }
 
+  function releaseHeldSlot(keepalive) {
+    if (!heldReservationId || reservationCreated) {
+      return Promise.resolve();
+    }
+
+    const id = heldReservationId;
+    heldReservationId = null;
+
+    return fetch("/reservations/hold/release", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reservation_id: id }),
+      keepalive: !!keepalive,
+    }).catch(function () {});
+  }
+
+  async function acquireSlotHold(startLabel, endLabel) {
+    const response = await fetch("/reservations/hold", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        field_id: fieldId,
+        date: bookingDate.value,
+        start_time: startLabel,
+        end_time: endLabel,
+        duration: Number(duration.value),
+      }),
+    });
+
+    let data = {};
+    try {
+      data = await readResponse(response);
+    } catch (error) {
+      throw error;
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.message || "Jadwal tidak dapat dikunci. Pilih waktu lain.",
+      );
+    }
+
+    heldReservationId = data.reservation.id;
+  }
+
+  // Halaman ditutup/period berpindah: kunci pilihan dilepas kembali.
+  window.addEventListener("pagehide", function () {
+    releaseHeldSlot(true);
+  });
+
   function resetSelection() {
+    releaseHeldSlot(true);
+
     selectedSlot = null;
     startTime.value = "";
     endTime.value = "";
@@ -473,21 +584,38 @@ document.addEventListener("DOMContentLoaded", function () {
       button.className = "time-slot";
       button.textContent = `${startLabel} - ${endLabel}`;
 
-      const past = isPastSlot(start);
+      // Slot yang sudah lewat hari ini tidak ditampilkan sama sekali.
+      if (isPastSlot(start)) continue;
 
       const occupied = reservations.some((item) => {
         return overlaps(start, end, toMinutes(item.start), toMinutes(item.end));
       });
 
-      if (past || occupied) {
+      if (occupied) {
         button.classList.add("unavailable");
         button.disabled = true;
 
-        button.title = occupied ? "Waktu sudah dipesan" : "Waktu sudah lewat";
+        button.title = "Waktu sudah dipesan";
       } else {
         button.classList.add("available");
 
-        button.addEventListener("click", function () {
+        button.addEventListener("click", async function () {
+          if (holdingSlot) return;
+          holdingSlot = true;
+
+          try {
+            await releaseHeldSlot(false);
+            await acquireSlotHold(startLabel, endLabel);
+          } catch (error) {
+            holdingSlot = false;
+            scheduleMessage.hidden = false;
+            scheduleMessage.textContent =
+              error.message || "Jadwal tidak dapat dikunci.";
+            loadAvailability();
+            return;
+          }
+          holdingSlot = false;
+
           document.querySelectorAll(".time-slot").forEach((slot) => {
             slot.classList.remove("selected");
           });
@@ -540,6 +668,7 @@ document.addEventListener("DOMContentLoaded", function () {
       // tidak muncul setelah tanggal/durasi dikosongkan.
       requestNumber++;
       loading = false;
+      syncConfirmButton();
 
       timeSlots.innerHTML = "";
 
@@ -596,10 +725,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
       scheduleMessage.hidden = false;
       scheduleMessage.textContent =
-        error.message || "Terjadi kesalahan saat memuat jadwal.";
+        error instanceof TypeError
+          ? "Tidak dapat terhubung ke server. Periksa koneksi internetmu."
+          : error.message || "Terjadi kesalahan saat memuat jadwal.";
     } finally {
       if (currentRequest === requestNumber) {
         loading = false;
+        syncConfirmButton();
       }
     }
   }
@@ -614,6 +746,187 @@ document.addEventListener("DOMContentLoaded", function () {
     loadAvailability();
     saveState();
   });
+
+  // Jadwal mengikuti jam berjalan: render ulang tiap menit untuk hari ini
+  // selama belum ada slot dipilih, supaya slot yang baru lewat hilang.
+  setInterval(function () {
+    const current = new Date();
+    const today = new Date(
+      current.getTime() - current.getTimezoneOffset() * 60000,
+    )
+      .toISOString()
+      .split("T")[0];
+
+    if (operational && bookingDate.value === today && !selectedSlot) {
+      renderSlots();
+    }
+  }, 60000);
+
+  // ==========================================
+  // PEMILIH DURASI CUSTOM (PILL, MELEBAR KE SAMPING LALU KE BAWAH)
+  // ==========================================
+
+  const durationOptions =
+    document.querySelectorAll(".duration-option");
+
+  function syncDurationUI() {
+    durationOptions.forEach(function (option) {
+      const active = option.dataset.hours === duration.value;
+      option.classList.toggle("selected", active);
+      option.setAttribute("aria-checked", String(active));
+    });
+  }
+
+  durationOptions.forEach(function (option) {
+    option.addEventListener("click", function () {
+      duration.value = option.dataset.hours;
+      duration.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+
+  duration.addEventListener("change", syncDurationUI);
+
+  // ==========================================
+  // KALENDER CUSTOM (PENGGANTI DATE PICKER BAWAAN BROWSER)
+  // ==========================================
+
+  const dateBtn = document.getElementById("bookingDateBtn");
+  const dateLabel = document.getElementById("bookingDateLabel");
+  const calendarPop = document.getElementById("calendarPop");
+  const calGrid = document.getElementById("calGrid");
+  const calTitle = document.getElementById("calTitle");
+  const calPrev = document.getElementById("calPrev");
+  const calNext = document.getElementById("calNext");
+
+  function todayString() {
+    const current = new Date();
+    return new Date(
+      current.getTime() - current.getTimezoneOffset() * 60000,
+    )
+      .toISOString()
+      .split("T")[0];
+  }
+
+  function toDateString(date) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  let calCursor = new Date();
+  calCursor.setDate(1);
+
+  function renderCalendar() {
+    const year = calCursor.getFullYear();
+    const month = calCursor.getMonth();
+    const today = todayString();
+
+    calTitle.textContent = calCursor.toLocaleDateString("id-ID", {
+      month: "long",
+      year: "numeric",
+    });
+
+    const currentMonthStart = new Date();
+    currentMonthStart.setDate(1);
+    calPrev.disabled = calCursor <= currentMonthStart;
+
+    calGrid.textContent = "";
+
+    const leadingBlanks = (calCursor.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let i = 0; i < leadingBlanks; i++) {
+      const empty = document.createElement("span");
+      empty.className = "cal-empty";
+      calGrid.appendChild(empty);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const value = toDateString(new Date(year, month, day));
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "cal-day";
+      button.textContent = day;
+      button.disabled = value < today;
+      button.classList.toggle("today", value === today);
+      button.classList.toggle("selected", value === bookingDate.value);
+
+      button.addEventListener("click", function () {
+        bookingDate.value = value;
+        bookingDate.dispatchEvent(new Event("change", { bubbles: true }));
+        closeCalendar();
+      });
+
+      calGrid.appendChild(button);
+    }
+  }
+
+  function updateDateButton() {
+    dateLabel.textContent = bookingDate.value
+      ? formatDate(bookingDate.value)
+      : "Pilih tanggal";
+
+    if (bookingDate.value) {
+      const parsed = new Date(bookingDate.value + "T00:00:00");
+      if (!Number.isNaN(parsed.getTime())) {
+        calCursor = new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+      }
+    }
+  }
+
+  function closeCalendar() {
+    calendarPop.hidden = true;
+    dateBtn.setAttribute("aria-expanded", "false");
+  }
+
+  if (dateBtn && calendarPop) {
+    dateBtn.addEventListener("click", function () {
+      const opening = calendarPop.hidden;
+
+      if (opening) {
+        updateDateButton();
+        renderCalendar();
+      }
+
+      calendarPop.hidden = !opening;
+      dateBtn.setAttribute("aria-expanded", String(opening));
+    });
+
+    calPrev.addEventListener("click", function () {
+      calCursor = new Date(
+        calCursor.getFullYear(),
+        calCursor.getMonth() - 1,
+        1,
+      );
+      renderCalendar();
+    });
+
+    calNext.addEventListener("click", function () {
+      calCursor = new Date(
+        calCursor.getFullYear(),
+        calCursor.getMonth() + 1,
+        1,
+      );
+      renderCalendar();
+    });
+
+    document.addEventListener("click", function (event) {
+      if (
+        !calendarPop.hidden &&
+        !event.target.closest(".calendar-field")
+      ) {
+        closeCalendar();
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !calendarPop.hidden) closeCalendar();
+    });
+
+    bookingDate.addEventListener("change", updateDateButton);
+    updateDateButton();
+  }
 
   // ==========================================
   // TAHAP 1 KE TAHAP 2
@@ -648,6 +961,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     setFieldsRequired(trainingFields, activity === "latihan");
     setFieldsRequired(friendlyFields, activity === "friendly_match");
+
+    [trainingPlayers, teamAPlayers, teamBPlayers].forEach((input) => {
+      if (playerValidators.has(input)) validatePlayerCount(input);
+    });
   }
 
   activityType.addEventListener("change", function () {
@@ -670,6 +987,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const activeFields =
       activityType.value === "latihan" ? trainingFields : friendlyFields;
+
+    const activePlayerInputs =
+      activityType.value === "latihan"
+        ? [trainingPlayers]
+        : [teamAPlayers, teamBPlayers];
+
+    let playersValid = true;
+    let firstInvalidPlayer = null;
+
+    activePlayerInputs.forEach((input) => {
+      if (!validatePlayerCount(input)) {
+        playersValid = false;
+        if (!firstInvalidPlayer) firstInvalidPlayer = input;
+      }
+    });
+
+    if (!playersValid) {
+      firstInvalidPlayer.focus();
+      return false;
+    }
 
     const inputs = activeFields.querySelectorAll("input");
 
@@ -815,6 +1152,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (paymentSuccessActions) paymentSuccessActions.hidden = false;
 
+        const navigation = submitPayment.closest(".booking-navigation");
+        if (navigation) navigation.hidden = true;
+
         paymentCountdown.textContent = "00:00";
 
         clearState();
@@ -833,6 +1173,8 @@ document.addEventListener("DOMContentLoaded", function () {
   // ==========================================
 
   function displayPayment(data) {
+    heldReservationId = null;
+
     const reservation = data.reservation;
     const payment = data.payment;
 
@@ -899,7 +1241,12 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function confirmReservation() {
-    if (reservationCreated || loading) return;
+    if (reservationCreated) {
+      showStage(4);
+      return;
+    }
+
+    if (loading) return;
 
     if (!selectedSlot) {
       showPopup("Silakan pilih jadwal terlebih dahulu.", {
@@ -1016,12 +1363,12 @@ document.addEventListener("DOMContentLoaded", function () {
   document
     .getElementById("backToStage3")
     .addEventListener("click", function () {
-      if (reservationCreated) {
-        showStage(4);
-        return;
-      }
-
       showStage(3);
+
+      if (reservationCreated) {
+        confirmButton.textContent = "Ke Pembayaran";
+        confirmButton.disabled = false;
+      }
     });
 
   // ==========================================
@@ -1130,9 +1477,7 @@ document.addEventListener("DOMContentLoaded", function () {
     PaymentMethods.loadChoices(
       document.getElementById("methodChoices"),
       function (channel) {
-        confirmButton.disabled =
-          reservationCreated || loading || !channel;
-
+        syncConfirmButton();
         saveState();
       },
       savedChannel
@@ -1144,6 +1489,10 @@ document.addEventListener("DOMContentLoaded", function () {
     updateActivityForm();
     showStage(1);
   }
+
+  // Sinkronkan tampilan picker & kalender dengan state yang direstorasi.
+  syncDurationUI();
+  updateDateButton();
 
   document.addEventListener("input", saveState);
   document.addEventListener("change", saveState);

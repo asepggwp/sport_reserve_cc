@@ -18,12 +18,23 @@
     {% block navbar %}
     <header class="navbar">
         <div class="container navbar-content">
+            <button type="button"
+                    class="nav-toggle"
+                    aria-label="Buka menu navigasi"
+                    aria-expanded="false"
+                    aria-controls="mobile-nav"
+                    data-nav-toggle>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
             <a href="{{ url_for('home') }}" class="brand">
                 SportReserve
             </a>
 
             {% set ep = request.endpoint or '' %}
-            <nav class="nav-menu">
+            <nav class="nav-menu nav-menu--desktop" aria-label="Navigasi utama">
                 <a href="{{ url_for('home') }}"
                    class="nav-link{% if ep == 'home' %} active{% endif %}"
                    {% if ep == 'home' %}aria-current="page"{% endif %}>Beranda</a>
@@ -40,14 +51,19 @@
                    {% if ep == 'about' %}aria-current="page"{% endif %}>Tentang</a>
             </nav>
 
-            <div class="nav-actions">
+            {% if session.get('user_id') %}
+                {% if session.get('role') == 'admin' %}
+                <a href="{{ url_for('admin.dashboard') }}" class="btn-login nav-role-link">Manager</a>
+                {% elif session.get('role') == 'front_office' %}
+                <a href="{{ url_for('front_office.dashboard') }}" class="btn-login nav-role-link">Front Office</a>
+                {% endif %}
+                <span class="nav-user nav-user--desktop">{{ session.get('nama') }}</span>
+            {% endif %}
+
+            <div class="nav-notif-slot" data-notif-slot></div>
+
+            <div class="nav-actions nav-actions--desktop">
                 {% if session.get('user_id') %}
-                    {% if session.get('role') == 'admin' %}
-                    <a href="{{ url_for('admin.dashboard') }}" class="btn-login">Manager</a>
-                    {% elif session.get('role') == 'front_office' %}
-                    <a href="{{ url_for('front_office.dashboard') }}" class="btn-login">Front Office</a>
-                    {% endif %}
-                    <span class="nav-user">{{ session.get('nama') }}</span>
                     <button type="button" class="btn-register nav-logout" data-logout>Keluar</button>
                 {% else %}
                     <a href="{{ url_for('auth.login_page') }}" class="btn-login">Masuk</a>
@@ -56,6 +72,61 @@
             </div>
         </div>
     </header>
+
+    <div class="mobile-nav" id="mobile-nav" aria-hidden="true">
+        <div class="mobile-nav-backdrop" data-nav-close></div>
+
+        <aside class="mobile-nav-panel"
+               role="dialog"
+               aria-modal="true"
+               aria-label="Menu navigasi">
+            <div class="mobile-nav-head">
+                <a href="{{ url_for('home') }}" class="mobile-nav-brand" data-nav-close>
+                    SportReserve
+                </a>
+                <button type="button"
+                        class="mobile-nav-close"
+                        aria-label="Tutup menu"
+                        data-nav-close>
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <nav class="mobile-nav-links" aria-label="Navigasi seluler">
+                <a href="{{ url_for('home') }}"
+                   class="mobile-nav-link{% if ep == 'home' %} active{% endif %}"
+                   data-nav-close>Beranda</a>
+                <a href="{{ url_for('fields.list_fields') }}"
+                   class="mobile-nav-link{% if ep.startswith('fields.') %} active{% endif %}"
+                   data-nav-close>Lapangan</a>
+                {% if session.get('user_id') %}
+                <a href="{{ url_for('reservations.list_reservations') }}"
+                   class="mobile-nav-link{% if ep.startswith('reservations.') %} active{% endif %}"
+                   data-nav-close>Reservasi</a>
+                {% endif %}
+                <a href="{{ url_for('about') }}"
+                   class="mobile-nav-link{% if ep == 'about' %} active{% endif %}"
+                   data-nav-close>Tentang</a>
+            </nav>
+
+            <div class="mobile-nav-footer">
+                {% if session.get('user_id') %}
+                <p class="mobile-nav-user">
+                    Masuk sebagai <strong>{{ session.get('nama') }}</strong>
+                </p>
+                {% if session.get('role') == 'admin' %}
+                <a href="{{ url_for('admin.dashboard') }}" class="mobile-nav-secondary">Buka Panel Manager</a>
+                {% elif session.get('role') == 'front_office' %}
+                <a href="{{ url_for('front_office.dashboard') }}" class="mobile-nav-secondary">Buka Panel Front Office</a>
+                {% endif %}
+                <button type="button" class="btn-register mobile-nav-logout" data-logout>Keluar</button>
+                {% else %}
+                <a href="{{ url_for('auth.login_page') }}" class="btn-register mobile-nav-login">Masuk</a>
+                <a href="{{ url_for('auth.register_page') }}" class="mobile-nav-secondary">Belum punya akun? Daftar</a>
+                {% endif %}
+            </div>
+        </aside>
+    </div>
     {% endblock %}
 
     <main>

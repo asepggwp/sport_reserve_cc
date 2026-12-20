@@ -46,24 +46,30 @@ def get_fields():
             cursor.execute(SQL_ACTIVE_FIELDS)
             rows = cursor.fetchall()
 
-            fields = [
-                {
-                    "id": row["id_lapangan"],
-                    "name": row["nama_lapangan"],
-                    "location": "Bandung",
-                    "type": row["luas_lapangan"] or "Lapangan Futsal",
-                    "price": int(row["harga_terendah"]),
-                    "status": "Tersedia",
-                    "image": None,
-                    "photos": [],
-                    "description": (
-                        row["deskripsi"]
-                        or "Informasi lapangan belum tersedia."
-                    ),
-                    "area": row["luas_lapangan"],
-                }
-                for row in rows
-            ]
+            fields = []
+            for row in rows:
+                price = int(row["harga_terendah"])
+                # Harga coret (harga normal sebelum diskon 20%)
+                original_price = ((price * 5 + 3) // 4 + 999) // 1000 * 1000
+
+                fields.append(
+                    {
+                        "id": row["id_lapangan"],
+                        "name": row["nama_lapangan"],
+                        "location": "Bandung",
+                        "type": row["luas_lapangan"] or "Lapangan Futsal",
+                        "price": price,
+                        "original_price": original_price,
+                        "status": "Tersedia",
+                        "image": None,
+                        "photos": [],
+                        "description": (
+                            row["deskripsi"]
+                            or "Informasi lapangan belum tersedia."
+                        ),
+                        "area": row["luas_lapangan"],
+                    }
+                )
 
             # Satu query tambahan untuk semua foto (tanpa N+1).
             load_photos(cursor, fields)

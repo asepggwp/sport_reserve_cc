@@ -297,7 +297,7 @@ def _sync_from_midtrans(reservation_id):
             return False
 
         if str(data.get("transaction_status")) in ("settlement", "capture"):
-            _, code = _process_event(data)
+            _, code = _process_event(data, SUMBER_STATUS_API)
             return code == 200
     return False
 
@@ -316,13 +316,19 @@ def notification():
             "success": False, "message": "Signature tidak valid."
         }), 403
 
-    return _process_event(data)
+    return _process_event(data, SUMBER_WEBHOOK)
 
 
-def _process_event(data):
+# Dicatat di payload pembayaran_log agar jalur konfirmasi bisa diaudit.
+SUMBER_WEBHOOK = "webhook"
+SUMBER_STATUS_API = "status_api"
+
+
+def _process_event(data, sumber):
     """Terapkan status transaksi Midtrans ke pembayaran & reservasi.
 
     Dipakai webhook (setelah signature valid) dan _sync_from_midtrans.
+    `sumber` (webhook / status_api) disimpan sebagai `_sumber` di payload.
     """
     order_id = str(data.get("order_id", ""))
     transaction_status = str(data.get("transaction_status", ""))
@@ -359,9 +365,17 @@ def _process_event(data):
             row = cur.fetchone()
 
             if row is None:
+                # Jawab 200 agar Midtrans tidak menganggap URL gagal (tombol
+                # "Test notification" mengirim order fiktif) dan tidak
+                # mengulang kirim. Tidak ada data yang diubah.
+                current_app.logger.warning(
+                    "Notifikasi Midtrans untuk order tidak dikenal: %s",
+                    order_id,
+                )
                 return jsonify({
-                    "success": False, "message": "Order tidak dikenal."
-                }), 404
+                    "success": True,
+                    "message": "Order tidak dikenal, diabaikan."
+                }), 200
 
             payment_before = row["status_pembayaran"]
             reservation_before = row["status_reservasi"]
@@ -386,7 +400,7 @@ def _process_event(data):
                 RETURNING id_log
             """, (
                 row["id_pembayaran"], event_reference,
-                payment_before, payment_after, Json(data)
+                payment_before, payment_after, Json({**data, "_sumber": sumber})
             ))
 
             if cur.fetchone() is None:
@@ -451,8 +465,10 @@ def _process_event(data):
                 """, (
                     row["id_reservasi"],
                     reservation_before,
-                    "Pembayaran otomatis via Midtrans ({}).".format(
-                        payment_type or "-"
+                    "Pembayaran otomatis via Midtrans ({}, {}).".format(
+                        payment_type or "-",
+                        "webhook" if sumber == SUMBER_WEBHOOK
+                        else "Status API",
                     )
                 ))
 

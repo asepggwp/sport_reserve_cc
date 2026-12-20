@@ -25,6 +25,103 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 document.addEventListener("DOMContentLoaded", function () {
+    const toggle = document.querySelector("[data-nav-toggle]");
+    const mobileNav = document.getElementById("mobile-nav");
+    if (!toggle || !mobileNav) return;
+
+    const panel = mobileNav.querySelector(".mobile-nav-panel");
+    const closeTargets = mobileNav.querySelectorAll("[data-nav-close]");
+    const focusableSelector = [
+        "a[href]",
+        "button:not([disabled])",
+        "input:not([disabled])",
+        "select:not([disabled])",
+        "textarea:not([disabled])",
+        '[tabindex]:not([tabindex="-1"])',
+    ].join(",");
+    let lastFocused = null;
+
+    function isOpen() {
+        return mobileNav.classList.contains("is-open");
+    }
+
+    function openNav() {
+        if (isOpen()) return;
+
+        lastFocused = document.activeElement;
+        mobileNav.classList.add("is-open");
+        mobileNav.setAttribute("aria-hidden", "false");
+        toggle.setAttribute("aria-expanded", "true");
+        toggle.setAttribute("aria-label", "Tutup menu navigasi");
+        document.body.classList.add("nav-open");
+
+        const firstFocusable = panel.querySelector(focusableSelector);
+        if (firstFocusable) firstFocusable.focus();
+    }
+
+    function closeNav() {
+        if (!isOpen()) return;
+
+        mobileNav.classList.remove("is-open");
+        mobileNav.setAttribute("aria-hidden", "true");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", "Buka menu navigasi");
+        document.body.classList.remove("nav-open");
+
+        if (
+            lastFocused &&
+            lastFocused.isConnected &&
+            typeof lastFocused.focus === "function"
+        ) {
+            lastFocused.focus();
+        }
+        lastFocused = null;
+    }
+
+    toggle.addEventListener("click", function () {
+        if (isOpen()) closeNav();
+        else openNav();
+    });
+
+    closeTargets.forEach(function (target) {
+        target.addEventListener("click", closeNav);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (!isOpen()) return;
+
+        if (event.key === "Escape") {
+            closeNav();
+            return;
+        }
+
+        if (event.key === "Tab") {
+            const focusable = Array.from(
+                panel.querySelectorAll(focusableSelector)
+            ).filter(function (el) {
+                return el.offsetParent !== null;
+            });
+            if (!focusable.length) return;
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    window.addEventListener("resize", function () {
+        if (window.innerWidth > 820) closeNav();
+    });
+});
+
+document.addEventListener("DOMContentLoaded", function () {
     const navbar = document.querySelector(".navbar");
     if (!navbar) return;
 
@@ -47,6 +144,23 @@ document.addEventListener("DOMContentLoaded", function () {
         ".field-card",
         ".cta-band .container",
         ".admin-stat",
+        ".sport-head",
+        ".sport-feature",
+        ".sport-chips li",
+        ".listing-toolbar",
+        ".detail-media",
+        ".detail-content",
+        ".about-facts-row > div",
+        ".about-split > div",
+        ".about-card",
+        ".about-faq details",
+        ".about-title",
+        ".rsv-head",
+        ".rsv-filter",
+        ".rsv-table-wrap",
+        ".booking-form-card",
+        ".booking-summary",
+        ".reservation-detail-grid > div",
     ].join(",");
 
     const observer = new IntersectionObserver(function (entries) {
@@ -74,5 +188,26 @@ document.addEventListener("DOMContentLoaded", function () {
         el.style.transitionDelay = (index * 80) + "ms";
         el.classList.add("reveal");
         observer.observe(el);
+    });
+});
+
+// Unggah file custom: tombol memicu input native yang disembunyikan,
+// nama file ditampilkan dalam Bahasa Indonesia, bukan teks default browser.
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-file-trigger]").forEach(function (button) {
+        const input = document.getElementById(button.dataset.fileTrigger);
+        if (!input) return;
+
+        const nameEl = document.getElementById(input.id + "Name");
+
+        button.addEventListener("click", function () {
+            if (!input.disabled) input.click();
+        });
+
+        input.addEventListener("change", function () {
+            if (!nameEl) return;
+            const file = input.files && input.files[0];
+            nameEl.textContent = file ? file.name : "Belum ada file dipilih";
+        });
     });
 });

@@ -27,7 +27,7 @@
   let toastedId = readToasted();
   let panelOpen = false;
   let closeTimer = null;
-  let bell, badge, panel, list;
+  let bell, badge, panel, list, countEl, backdrop;
 
   function create(tag, className, text) {
     const element = document.createElement(tag);
@@ -43,7 +43,15 @@
     bell.type = "button";
     bell.setAttribute("aria-label", "Notifikasi");
     bell.setAttribute("aria-expanded", "false");
-    bell.appendChild(create("span", "notif-bell-icon", "🔔"));
+    bell.appendChild(create("span", "notif-bell-icon"));
+    bell.querySelector(".notif-bell-icon").innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" ' +
+      'viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true">' +
+      '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>' +
+      '<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>' +
+      "</svg>";
 
     badge = create("span", "notif-badge");
     badge.hidden = true;
@@ -51,10 +59,20 @@
 
     panel = create("div", "notif-panel");
     panel.hidden = true;
-    panel.appendChild(create("div", "notif-panel-title", "Notifikasi"));
+
+    const head = create("div", "notif-panel-head");
+    head.appendChild(create("strong", "notif-panel-title", "Notifikasi"));
+    countEl = create("span", "notif-count");
+    countEl.hidden = true;
+    head.appendChild(countEl);
+    panel.appendChild(head);
 
     list = create("div", "notif-list");
     panel.appendChild(list);
+
+    backdrop = create("div", "notif-backdrop");
+    backdrop.hidden = true;
+    backdrop.setAttribute("aria-hidden", "true");
 
     bell.addEventListener("click", togglePanel);
 
@@ -72,8 +90,17 @@
       if (event.key === "Escape" && panelOpen) closePanel();
     });
 
+    document.body.appendChild(backdrop);
     document.body.appendChild(panel);
-    document.body.appendChild(bell);
+
+    const slot = document.querySelector("[data-notif-slot]");
+
+    if (slot) {
+      slot.appendChild(bell);
+    } else {
+      bell.classList.add("notif-bell--fixed");
+      document.body.appendChild(bell);
+    }
   }
 
   function setBadge(count) {
@@ -81,6 +108,11 @@
     badge.textContent = count > 9 ? "9+" : String(count);
     badge.hidden = count === 0;
     bell.classList.toggle("has-unread", count > 0);
+
+    if (countEl) {
+      countEl.textContent = count > 9 ? "9+ baru" : count + " baru";
+      countEl.hidden = count === 0;
+    }
   }
 
   function renderList(items) {
@@ -183,10 +215,12 @@
     panelOpen = true;
     clearTimeout(closeTimer);
     panel.hidden = false;
+    backdrop.hidden = false;
     bell.setAttribute("aria-expanded", "true");
 
     requestAnimationFrame(function () {
       panel.classList.add("open");
+      backdrop.classList.add("show");
     });
 
     if (unread > 0) markRead();
@@ -195,11 +229,15 @@
   function closePanel() {
     panelOpen = false;
     panel.classList.remove("open");
+    backdrop.classList.remove("show");
     bell.setAttribute("aria-expanded", "false");
 
     clearTimeout(closeTimer);
     closeTimer = setTimeout(function () {
-      if (!panelOpen) panel.hidden = true;
+      if (!panelOpen) {
+        panel.hidden = true;
+        backdrop.hidden = true;
+      }
     }, 230);
 
     // Tandai item sebagai terbaca di tampilan setelah panel ditutup.
@@ -213,39 +251,8 @@
     else openPanel();
   }
 
-  function updateOffset() {
-    const footer = document.querySelector(".footer");
-
-    if (!footer) return;
-
-    const overlap = window.innerHeight - footer.getBoundingClientRect().top;
-    const offset =
-      overlap > 0
-        ? Math.max(
-            24,
-            Math.min(Math.round(overlap) + 24, window.innerHeight - 90),
-          )
-        : 24;
-
-    document.documentElement.style.setProperty(
-      "--notif-bottom",
-      offset + "px",
-    );
-  }
-
-  let offsetFrame = 0;
-
-  function scheduleOffset() {
-    cancelAnimationFrame(offsetFrame);
-
-    offsetFrame = requestAnimationFrame(updateOffset);
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
     build();
-    updateOffset();
-    window.addEventListener("scroll", scheduleOffset, { passive: true });
-    window.addEventListener("resize", scheduleOffset);
     load();
     setInterval(load, POLL_MS);
   });

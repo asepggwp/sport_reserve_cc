@@ -7,9 +7,9 @@
 <section class="admin-section">
   <div class="container">
     <div class="booking-header">
-      <span class="section-label">FRONT OFFICE</span>
+      <span class="section-label">KASIR LAPANGAN FUTSAL</span>
       <h1>Reservasi</h1>
-      <p>Daftar seluruh reservasi lapangan berdasarkan status.</p>
+      <p>Daftar booking online &amp; offline untuk lapangan futsal berdasarkan status.</p>
     </div>
 
     <nav class="admin-tabs">
@@ -23,6 +23,100 @@
       </a>
       {% endfor %}
     </nav>
+
+    <div class="dark-page">
+    <div class="payment-status-card admin-card-gap">
+      <h3>Booking Offline</h3>
+      <p class="admin-note">Buat booking offline (bayar tunai di kasir) untuk lapangan futsal.</p>
+      <form id="offlineForm" novalidate>
+        <div class="admin-form-grid">
+          <div class="admin-field">
+            <label for="offlineField">Lapangan</label>
+            <select id="offlineField">
+              {% for field in fields %}
+              <option value="{{ field.id }}">{{ field.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="admin-field calendar-field">
+            <label for="offlineDateBtn">Tanggal</label>
+            <button
+              type="button"
+              id="offlineDateBtn"
+              class="calendar-trigger"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+            >
+              <span id="offlineDateLabel">Pilih tanggal</span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            </button>
+            <div class="calendar-pop" id="offlineCalendarPop" role="dialog" aria-label="Pilih tanggal" hidden>
+              <div class="calendar-head">
+                <button type="button" class="cal-nav" id="offlineCalPrev" aria-label="Bulan sebelumnya">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <strong id="offlineCalTitle"></strong>
+                <button type="button" class="cal-nav" id="offlineCalNext" aria-label="Bulan berikutnya">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+              <div class="cal-weekdays">
+                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+              </div>
+              <div class="cal-grid" id="offlineCalGrid"></div>
+            </div>
+            <input type="date" id="offlineDate" class="offline-date-native" tabindex="-1" aria-hidden="true" />
+          </div>
+          <div class="admin-field">
+            <label for="offlineNama">Nama pelanggan</label>
+            <input type="text" id="offlineNama" autocomplete="off" />
+          </div>
+          <div class="admin-field">
+            <label for="offlinePhone">Nomor HP</label>
+            <input type="text" id="offlinePhone" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="admin-field">
+          <label>Durasi Bermain</label>
+          <div class="duration-picker" id="offlineDurationPicker" role="radiogroup" aria-label="Durasi bermain">
+            {% for hours in range(1, 9) %}
+            <button type="button" class="duration-option" data-hours="{{ hours }}" role="radio" aria-checked="false">{{ hours }} Jam</button>
+            {% endfor %}
+          </div>
+          <input type="hidden" id="offlineDuration" />
+        </div>
+
+        <div class="schedule-container">
+          <div class="schedule-heading">
+            <h3>Pilih Rentang Waktu</h3>
+            <span id="offlineScheduleLabel">Pilih tanggal terlebih dahulu</span>
+          </div>
+
+          <div class="schedule-legend">
+            <span><i class="legend-dot available"></i> Tersedia</span>
+            <span><i class="legend-dot booked"></i> Terisi</span>
+            <span><i class="legend-dot selected"></i> Dipilih</span>
+            <span><i class="legend-dot unavailable"></i> Tidak tersedia</span>
+          </div>
+
+          <div id="offlineScheduleMessage" class="schedule-message">
+            Pilih tanggal dan durasi untuk melihat jadwal.
+          </div>
+
+          <div id="offlineTimeSlots" class="time-slots"></div>
+
+          <input type="hidden" id="offlineStart" />
+          <input type="hidden" id="offlineEnd" />
+        </div>
+
+        <div class="admin-actions">
+          <button type="submit" class="btn-primary">Buat Booking Offline</button>
+        </div>
+      </form>
+      <p id="offlineMessage" class="admin-note"></p>
+    </div>
+    </div>
 
     {% if reservations %}
     <div class="admin-table-wrap">
@@ -77,9 +171,13 @@
               </span>
             </td>
             <td>
+              {% if item.channel_pembayaran %}
               <span class="status-badge status-{{ item.kelas_pembayaran }}">
                 {{ item.label_pembayaran }}
               </span>
+              {% else %}
+              <span class="status-badge">Tunai (offline)</span>
+              {% endif %}
             </td>
             <td>
               <a
@@ -103,11 +201,408 @@
     {% endif %}
     {% else %}
     <div class="field-empty">
-      <div class="field-empty-icon">✅</div>
+      <div class="field-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6"/></svg></div>
       <h3>Tidak ada reservasi pada filter ini</h3>
       <p>Pilih filter status lain untuk melihat reservasi yang ada.</p>
     </div>
     {% endif %}
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const form = document.getElementById("offlineForm");
+  if (!form) return;
+
+  const message = document.getElementById("offlineMessage");
+  const fieldSelect = document.getElementById("offlineField");
+  const dateInput = document.getElementById("offlineDate");
+  const dateBtn = document.getElementById("offlineDateBtn");
+  const dateLabel = document.getElementById("offlineDateLabel");
+  const calendarPop = document.getElementById("offlineCalendarPop");
+  const calGrid = document.getElementById("offlineCalGrid");
+  const calTitle = document.getElementById("offlineCalTitle");
+  const calPrev = document.getElementById("offlineCalPrev");
+  const calNext = document.getElementById("offlineCalNext");
+  const durationPicker = document.getElementById("offlineDurationPicker");
+  const durationInput = document.getElementById("offlineDuration");
+  const slotsEl = document.getElementById("offlineTimeSlots");
+  const scheduleMessage = document.getElementById("offlineScheduleMessage");
+  const scheduleLabel = document.getElementById("offlineScheduleLabel");
+  const startInput = document.getElementById("offlineStart");
+  const endInput = document.getElementById("offlineEnd");
+
+  const availabilityBase =
+    "{{ url_for('reservations.check_availability', field_id=0) }}".replace(/0$/, "");
+
+  function todayString() {
+    const current = new Date();
+    return new Date(current.getTime() - current.getTimezoneOffset() * 60000)
+      .toISOString()
+      .split("T")[0];
+  }
+
+  function toDateString(date) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function formatDate(value) {
+    if (!value) return "Pilih tanggal terlebih dahulu";
+    return new Date(value + "T00:00:00").toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }
+
+  function toMinutes(time) {
+    const parts = time.split(":").map(Number);
+    return parts[0] * 60 + parts[1];
+  }
+
+  function toTime(minutes) {
+    const hour = Math.floor(minutes / 60);
+    const minute = minutes % 60;
+    return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+  }
+
+  function overlaps(start, end, reservedStart, reservedEnd) {
+    return start < reservedEnd && end > reservedStart;
+  }
+
+  function isPastSlot(start) {
+    const today = todayString();
+    if (dateInput.value < today) return true;
+    if (dateInput.value > today) return false;
+    const current = new Date();
+    return start <= current.getHours() * 60 + current.getMinutes();
+  }
+
+  function showMessage(text) {
+    scheduleMessage.hidden = false;
+    scheduleMessage.textContent = text;
+  }
+
+  // ==========================================
+  // KALENDER CUSTOM (PENGANTI DATE PICKER BAWAAN BROWSER)
+  // ==========================================
+  let calCursor = new Date();
+  calCursor.setDate(1);
+
+  function renderCalendar() {
+    const year = calCursor.getFullYear();
+    const month = calCursor.getMonth();
+    const today = todayString();
+
+    calTitle.textContent = calCursor.toLocaleDateString("id-ID", {
+      month: "long",
+      year: "numeric",
+    });
+
+    const currentMonthStart = new Date();
+    currentMonthStart.setDate(1);
+    calPrev.disabled = calCursor <= currentMonthStart;
+
+    calGrid.textContent = "";
+
+    const leadingBlanks = (calCursor.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let i = 0; i < leadingBlanks; i++) {
+      const empty = document.createElement("span");
+      empty.className = "cal-empty";
+      calGrid.appendChild(empty);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const value = toDateString(new Date(year, month, day));
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "cal-day";
+      button.textContent = day;
+      button.disabled = value < today;
+      button.classList.toggle("today", value === today);
+      button.classList.toggle("selected", value === dateInput.value);
+
+      button.addEventListener("click", function () {
+        dateInput.value = value;
+        dateInput.dispatchEvent(new Event("change", { bubbles: true }));
+        closeCalendar();
+      });
+
+      calGrid.appendChild(button);
+    }
+  }
+
+  function updateDateButton() {
+    dateLabel.textContent = dateInput.value
+      ? formatDate(dateInput.value)
+      : "Pilih tanggal";
+
+    if (dateInput.value) {
+      const parsed = new Date(dateInput.value + "T00:00:00");
+      if (!Number.isNaN(parsed.getTime())) {
+        calCursor = new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+      }
+    }
+  }
+
+  function closeCalendar() {
+    calendarPop.hidden = true;
+    dateBtn.setAttribute("aria-expanded", "false");
+  }
+
+  dateBtn.addEventListener("click", function () {
+    const opening = calendarPop.hidden;
+
+    if (opening) {
+      updateDateButton();
+      renderCalendar();
+    }
+
+    calendarPop.hidden = !opening;
+    dateBtn.setAttribute("aria-expanded", String(opening));
+  });
+
+  calPrev.addEventListener("click", function () {
+    calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+    renderCalendar();
+  });
+
+  calNext.addEventListener("click", function () {
+    calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+    renderCalendar();
+  });
+
+  document.addEventListener("click", function (event) {
+    if (!calendarPop.hidden && !event.target.closest(".calendar-field")) {
+      closeCalendar();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !calendarPop.hidden) closeCalendar();
+  });
+
+  // ==========================================
+  // DURASI (PILL)
+  // ==========================================
+  durationPicker.addEventListener("click", function (event) {
+    const option = event.target.closest(".duration-option");
+    if (!option) return;
+
+    durationInput.value = option.dataset.hours;
+
+    durationPicker.querySelectorAll(".duration-option").forEach(function (item) {
+      const active = item === option;
+      item.classList.toggle("selected", active);
+      item.setAttribute("aria-checked", String(active));
+    });
+
+    loadAvailability();
+  });
+
+  // ==========================================
+  // JADWAL (CEK KETERSEDIAAN)
+  // ==========================================
+  let requestNumber = 0;
+  let operational = null;
+  let reservations = [];
+  let selectedSlot = null;
+
+  function resetSelection() {
+    selectedSlot = null;
+    startInput.value = "";
+    endInput.value = "";
+
+    slotsEl.querySelectorAll(".time-slot").forEach(function (slot) {
+      slot.classList.remove("selected");
+    });
+  }
+
+  function renderSlots() {
+    slotsEl.textContent = "";
+    resetSelection();
+
+    if (!operational || !durationInput.value) return;
+
+    const open = toMinutes(operational.open);
+    const close = toMinutes(operational.close);
+    const duration = Number(durationInput.value);
+
+    for (let start = open; start + duration * 60 <= close; start += 60) {
+      if (isPastSlot(start)) continue;
+
+      const end = start + duration * 60;
+      const startLabel = toTime(start);
+      const endLabel = toTime(end);
+
+      const occupied = reservations.some(function (item) {
+        return overlaps(start, end, toMinutes(item.start), toMinutes(item.end));
+      });
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "time-slot";
+      button.textContent = startLabel + " - " + endLabel;
+
+      if (occupied) {
+        button.classList.add("unavailable");
+        button.disabled = true;
+        button.title = "Waktu sudah dipesan";
+      } else {
+        button.classList.add("available");
+        button.addEventListener("click", function () {
+          slotsEl.querySelectorAll(".time-slot").forEach(function (slot) {
+            slot.classList.remove("selected");
+          });
+
+          button.classList.add("selected");
+          selectedSlot = { start: startLabel, end: endLabel };
+          startInput.value = startLabel;
+          endInput.value = endLabel;
+          message.textContent = "";
+          message.classList.remove("error");
+        });
+      }
+
+      slotsEl.appendChild(button);
+    }
+
+    scheduleMessage.hidden = slotsEl.children.length > 0;
+
+    if (!slotsEl.children.length) {
+      showMessage("Tidak ada rentang waktu tersedia untuk durasi ini.");
+    }
+  }
+
+  async function loadAvailability() {
+    const date = dateInput.value;
+    const duration = durationInput.value;
+    const current = ++requestNumber;
+
+    resetSelection();
+
+    if (!date || !duration) {
+      operational = null;
+      reservations = [];
+      slotsEl.textContent = "";
+      showMessage("Pilih tanggal dan durasi untuk melihat jadwal.");
+      scheduleLabel.textContent = formatDate(date);
+      return;
+    }
+
+    operational = null;
+    reservations = [];
+    slotsEl.textContent = "";
+    showMessage("Memuat jadwal...");
+    scheduleLabel.textContent = formatDate(date);
+
+    try {
+      const response = await fetch(
+        availabilityBase + fieldSelect.value + "?date=" + encodeURIComponent(date)
+      );
+      const data = await response.json();
+
+      if (current !== requestNumber) return;
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Gagal memuat jadwal.");
+      }
+
+      if (!data.is_open) {
+        showMessage(data.message || "Lapangan tutup pada tanggal tersebut.");
+        return;
+      }
+
+      operational = data.operational;
+      reservations = data.reservations || [];
+      renderSlots();
+    } catch (error) {
+      if (current !== requestNumber) return;
+      slotsEl.textContent = "";
+      showMessage(
+        error instanceof TypeError
+          ? "Tidak dapat terhubung ke server. Periksa koneksi internet."
+          : error.message || "Terjadi kesalahan saat memuat jadwal."
+      );
+    }
+  }
+
+  dateInput.addEventListener("change", loadAvailability);
+  fieldSelect.addEventListener("change", loadAvailability);
+
+  // ==========================================
+  // SUBMIT
+  // ==========================================
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    function fail(text) {
+      message.textContent = text;
+      message.classList.add("error");
+    }
+
+    if (!dateInput.value) return fail("Pilih tanggal terlebih dahulu.");
+    if (!durationInput.value) return fail("Pilih durasi bermain terlebih dahulu.");
+    if (!startInput.value || !endInput.value) {
+      return fail("Pilih rentang waktu terlebih dahulu.");
+    }
+
+    const nama = document.getElementById("offlineNama").value.trim();
+    const noTelepon = document.getElementById("offlinePhone").value.trim();
+
+    if (!nama) return fail("Nama pelanggan wajib diisi.");
+    if (!noTelepon) return fail("Nomor HP pelanggan wajib diisi.");
+
+    const payload = {
+      field_id: Number(fieldSelect.value),
+      tanggal: dateInput.value,
+      start_time: startInput.value,
+      end_time: endInput.value,
+      nama: nama,
+      no_telepon: noTelepon,
+    };
+
+    try {
+      const response = await fetch("{{ url_for('front_office.offline_booking') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        fail(data.message || "Gagal membuat booking offline.");
+        return;
+      }
+
+      message.textContent = data.message;
+      message.classList.remove("error");
+
+      form.reset();
+      dateLabel.textContent = "Pilih tanggal";
+      durationPicker.querySelectorAll(".duration-option").forEach(function (item) {
+        item.classList.remove("selected");
+        item.setAttribute("aria-checked", "false");
+      });
+      durationInput.value = "";
+      scheduleLabel.textContent = "Pilih tanggal terlebih dahulu";
+      slotsEl.textContent = "";
+      resetSelection();
+      showMessage("Pilih tanggal dan durasi untuk melihat jadwal.");
+    } catch (error) {
+      fail("Terjadi kesalahan saat menyimpan booking.");
+    }
+  });
+
+  updateDateButton();
+});
+</script>
 {% endblock %}
