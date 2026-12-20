@@ -107,6 +107,16 @@ endblock %} {% block content %}
           </div>
 
           <div class="form-group">
+            <button type="button" class="btn-primary" id="payMidtrans">
+              Bayar Otomatis (Midtrans Sandbox)
+            </button>
+            <small>
+              Status langsung terkonfirmasi setelah pembayaran berhasil, tanpa
+              menunggu verifikasi admin. Atau bayar lewat QRIS di bawah.
+            </small>
+          </div>
+
+          <div class="form-group">
             <label for="paymentProof">Bukti Pembayaran</label>
             <input
               type="file"
@@ -372,6 +382,70 @@ endblock %} {% block content %}
     }
 
     tick();
+  })();
+</script>
+<script>
+  (function () {
+    var btn = document.getElementById("payMidtrans");
+    var panel = document.getElementById("uploadPanel");
+    var msg = document.getElementById("paymentMessage");
+    if (!btn || !panel) return;
+
+    function show(text) {
+      msg.textContent = text;
+      msg.hidden = false;
+    }
+
+    function loadSnap(url, clientKey) {
+      return new Promise(function (resolve, reject) {
+        if (window.snap) return resolve();
+        var el = document.createElement("script");
+        el.src = url;
+        el.setAttribute("data-client-key", clientKey);
+        el.onload = resolve;
+        el.onerror = function () { reject(new Error("Gagal memuat Midtrans.")); };
+        document.head.appendChild(el);
+      });
+    }
+
+    btn.addEventListener("click", async function () {
+      var label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Menyiapkan pembayaran...";
+      msg.hidden = true;
+
+      try {
+        var res = await fetch(
+          "/midtrans/token/" + Number(panel.dataset.reservationId),
+          { method: "POST" }
+        );
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Pembayaran otomatis gagal dimulai.");
+        }
+        await loadSnap(data.snap_js, data.client_key);
+        window.snap.pay(data.token, {
+          onSuccess: function () {
+            show("Pembayaran diterima. Mengonfirmasi reservasi...");
+            setTimeout(function () { window.location.reload(); }, 3000);
+          },
+          onPending: function () {
+            show("Menunggu pembayaran selesai.");
+          },
+          onError: function () {
+            show("Pembayaran gagal. Silakan coba lagi.");
+          },
+          onClose: function () {
+            btn.disabled = false;
+            btn.textContent = label;
+          }
+        });
+      } catch (err) {
+        show(err.message || "Terjadi kesalahan.");
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
   })();
 </script>
 {% endblock %}
