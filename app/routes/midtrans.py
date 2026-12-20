@@ -20,8 +20,10 @@ from decimal import Decimal, InvalidOperation
 from flask import Blueprint, current_app, jsonify, request, session
 from psycopg.types.json import Json
 
+from app.activity_log import catat_aktivitas
 from app.database import get_db_connection
-from app.utils import login_required
+from app.rate_limit import by_user, rate_limit
+from app.utils import json_body, login_required
 
 midtrans_bp = Blueprint("midtrans", __name__, url_prefix="/midtrans")
 
@@ -97,6 +99,10 @@ def _signature_valid(data, server_key):
 
 
 @midtrans_bp.route("/token/<int:reservation_id>", methods=["POST"])
+@rate_limit(
+    "midtrans-token", limit=10, window=300, key=by_user,
+    message="Terlalu banyak permintaan pembayaran. Tunggu sebentar lalu coba lagi.",
+)
 @login_required
 def create_token(reservation_id):
     server_key, client_key, is_production = _config()
@@ -213,6 +219,11 @@ def create_token(reservation_id):
 
 
 @midtrans_bp.route("/status/<int:reservation_id>", methods=["GET"])
+# Halaman detail menanyakan status tiap 4 detik (15 per menit per tab).
+@rate_limit(
+    "midtrans-status", limit=40, window=60, key=by_user,
+    message="Terlalu sering memeriksa status. Tunggu sebentar.",
+)
 @login_required
 def payment_status(reservation_id):
     """Status terkini untuk polling halaman detail sambil menunggu webhook."""
@@ -286,7 +297,7 @@ def _sync_from_midtrans(reservation_id):
             return False
 
         if str(data.get("transaction_status")) in ("settlement", "capture"):
-            _, code = _process_event(data)
+            _, code = _process_event(data, SUMBER_STATUS_API)
             return code == 200
     return False
 
@@ -295,7 +306,7 @@ def _sync_from_midtrans(reservation_id):
 def notification():
     """Webhook Midtrans. Tanpa login: keamanan lewat signature_key."""
     sig_key = current_app.config.get("MIDTRANS_SIGNATURE_KEY")
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     if not sig_key or not _signature_valid(data, sig_key):
         current_app.logger.warning(
@@ -305,13 +316,19 @@ def notification():
             "success": False, "message": "Signature tidak valid."
         }), 403
 
-    return _process_event(data)
+    return _process_event(data, SUMBER_WEBHOOK)
 
 
-def _process_event(data):
+# Dicatat di payload pembayaran_log agar jalur konfirmasi bisa diaudit.
+SUMBER_WEBHOOK = "webhook"
+SUMBER_STATUS_API = "status_api"
+
+
+def _process_event(data, sumber):
     """Terapkan status transaksi Midtrans ke pembayaran & reservasi.
 
     Dipakai webhook (setelah signature valid) dan _sync_from_midtrans.
+    `sumber` (webhook / status_api) disimpan sebagai `_sumber` di payload.
     """
     order_id = str(data.get("order_id", ""))
     transaction_status = str(data.get("transaction_status", ""))
@@ -348,9 +365,17 @@ def _process_event(data):
             row = cur.fetchone()
 
             if row is None:
+                # Jawab 200 agar Midtrans tidak menganggap URL gagal (tombol
+                # "Test notification" mengirim order fiktif) dan tidak
+                # mengulang kirim. Tidak ada data yang diubah.
+                current_app.logger.warning(
+                    "Notifikasi Midtrans untuk order tidak dikenal: %s",
+                    order_id,
+                )
                 return jsonify({
-                    "success": False, "message": "Order tidak dikenal."
-                }), 404
+                    "success": True,
+                    "message": "Order tidak dikenal, diabaikan."
+                }), 200
 
             payment_before = row["status_pembayaran"]
             reservation_before = row["status_reservasi"]
@@ -375,7 +400,7 @@ def _process_event(data):
                 RETURNING id_log
             """, (
                 row["id_pembayaran"], event_reference,
-                payment_before, payment_after, Json(data)
+                payment_before, payment_after, Json({**data, "_sumber": sumber})
             ))
 
             if cur.fetchone() is None:
@@ -398,6 +423,21 @@ def _process_event(data):
                     "dan pembayaran '%s' tidak dapat dikonfirmasi otomatis.",
                     kode_transaksi, reservation_before, payment_before
                 )
+
+                # Uang sudah masuk tetapi reservasi kedaluwarsa atau batal:
+                # catat di log aktivitas agar admin menindaklanjuti (refund).
+                if payment_before == "menunggu":
+                    catat_aktivitas(
+                        "pembayaran_terlambat", "reservasi",
+                        row["id_reservasi"],
+                        {
+                            "kode_transaksi": kode_transaksi,
+                            "status_reservasi": reservation_before,
+                            "nominal": str(gross_amount),
+                        },
+                        cur=cur,
+                    )
+
                 return jsonify({"success": True}), 200
 
             if can_confirm:
@@ -425,8 +465,10 @@ def _process_event(data):
                 """, (
                     row["id_reservasi"],
                     reservation_before,
-                    "Pembayaran otomatis via Midtrans ({}).".format(
-                        payment_type or "-"
+                    "Pembayaran otomatis via Midtrans ({}, {}).".format(
+                        payment_type or "-",
+                        "webhook" if sumber == SUMBER_WEBHOOK
+                        else "Status API",
                     )
                 ))
 

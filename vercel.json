@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "mkdir -p public && cp -r app/static public/static"
+  "buildCommand": "mkdir -p public && cp -r app/static public/static",
+  "headers": [
+    {
+      "source": "/static/(.*)\\.webp",
+      "headers": [{ "key": "Content-Type", "value": "image/webp" }]
+    }
+  ]
 }

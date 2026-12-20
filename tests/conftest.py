@@ -29,3 +29,20 @@ def app():
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture(autouse=True)
+def akun_aktif_palsu(request, monkeypatch):
+    """Tes tanpa database: akun dianggap aktif, perannya sama dengan sesi.
+
+    Tes yang menguji pengecekan akun sungguhan memakai marker `akun_asli`.
+    """
+    if request.node.get_closest_marker("akun_asli"):
+        return
+
+    from flask import session
+
+    monkeypatch.setattr(
+        "app.utils.cari_akun",
+        lambda user_id: {"role": session.get("role"), "status_akun": "aktif"},
+    )
