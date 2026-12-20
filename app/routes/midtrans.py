@@ -127,8 +127,8 @@ def create_token(reservation_id):
                   ON p.id_reservasi = r.id_reservasi
                  AND p.status_pembayaran = 'menunggu'
                 JOIN users u ON u.id_user = r.id_user
-                WHERE r.id_reservasi = %s AND r.id_user = %s
-            """, (reservation_id, user_id))
+                WHERE r.id_reservasi = %s AND (r.id_user = %s OR %s)
+            """, (reservation_id, user_id, session.get("role") == "front_office"))
             row = cur.fetchone()
 
     if row is None or row["status_reservasi"] != "ditahan":
@@ -269,8 +269,9 @@ def payment_status(reservation_id):
                          ORDER BY p.id_pembayaran DESC LIMIT 1)
                        AS status_pembayaran
                 FROM reservasi r
-                WHERE r.id_reservasi = %s AND r.id_user = %s
-            """, (reservation_id, session["user_id"]))
+                WHERE r.id_reservasi = %s AND (r.id_user = %s OR %s)
+            """, (reservation_id, session["user_id"],
+                  session.get("role") == "front_office"))
             row = cur.fetchone()
 
     if row is None:

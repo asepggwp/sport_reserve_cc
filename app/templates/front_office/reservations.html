@@ -87,6 +87,33 @@
           <input type="hidden" id="offlineDuration" />
         </div>
 
+        <div class="admin-field">
+          <label>Metode Pembayaran</label>
+          <div class="method-choices" id="offlineMethodChoices" role="radiogroup" aria-label="Metode pembayaran">
+            <label class="method-choice">
+              <input type="radio" name="offlineMetode" value="tunai" checked />
+              <span class="method-choice-body">
+                <strong>Tunai</strong>
+                <small>Bayar di kasir, langsung dikonfirmasi</small>
+              </span>
+            </label>
+            <label class="method-choice">
+              <input type="radio" name="offlineMetode" value="MIDTRANS_QRIS" />
+              <span class="method-choice-body">
+                <strong>QRIS</strong>
+                <small>Tampilkan pembayaran Midtrans</small>
+              </span>
+            </label>
+            <label class="method-choice">
+              <input type="radio" name="offlineMetode" value="MIDTRANS_BCA_VA" />
+              <span class="method-choice-body">
+                <strong>BCA Virtual Account</strong>
+                <small>Tampilkan pembayaran Midtrans</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
         <div class="schedule-container">
           <div class="schedule-heading">
             <h3>Pilih Rentang Waktu</h3>
@@ -567,7 +594,9 @@ document.addEventListener("DOMContentLoaded", function () {
       end_time: endInput.value,
       nama: nama,
       no_telepon: noTelepon,
+      metode: (form.querySelector('input[name="offlineMetode"]:checked') || {}).value || "tunai",
     };
+    const submitBtn = form.querySelector('button[type="submit"]');
 
     try {
       const response = await fetch("{{ url_for('front_office.offline_booking') }}", {
@@ -585,6 +614,43 @@ document.addEventListener("DOMContentLoaded", function () {
 
       message.textContent = data.message;
       message.classList.remove("error");
+
+      if (data.requires_payment) {
+        // QRIS / BCA: buka Snap Midtrans untuk reservasi yang baru ditahan.
+        // Berhasil atau menunggu -> ke detail; ditutup -> detail agar kasir
+        // bisa melanjutkan atau menunggu kedaluwarsa.
+        if (submitBtn) submitBtn.disabled = true;
+        const detailUrl = "{{ url_for('front_office.reservation_list') }}/" + data.reservation.id;
+        try {
+          const tokenRes = await fetch("/midtrans/token/" + data.reservation.id, { method: "POST" });
+          const tokenData = await tokenRes.json().catch(function () { return {}; });
+          if (!tokenRes.ok || !tokenData.success) {
+            throw new Error(tokenData.message || "Pembayaran otomatis gagal dimulai.");
+          }
+          await new Promise(function (resolve, reject) {
+            if (window.snap) return resolve();
+            const el = document.createElement("script");
+            el.src = tokenData.snap_js;
+            el.setAttribute("data-client-key", tokenData.client_key);
+            el.onload = resolve;
+            el.onerror = function () { reject(new Error("Gagal memuat Midtrans.")); };
+            document.head.appendChild(el);
+          });
+          window.snap.pay(tokenData.token, {
+            onSuccess: function () { window.location.href = detailUrl; },
+            onPending: function () { window.location.href = detailUrl; },
+            onError: function () {
+              fail("Pembayaran gagal. Buka detail reservasi untuk mencoba lagi.");
+              if (submitBtn) submitBtn.disabled = false;
+            },
+            onClose: function () { window.location.href = detailUrl; },
+          });
+        } catch (payError) {
+          fail(payError.message || "Pembayaran otomatis gagal dimulai.");
+          if (submitBtn) submitBtn.disabled = false;
+        }
+        return;
+      }
 
       form.reset();
       dateLabel.textContent = "Pilih tanggal";
