@@ -1,0 +1,99 @@
+# Panduan Operasional SportReserve
+
+Cara men-deploy, membaca log, dan memulihkan aplikasi bila terjadi masalah.
+Tidak ada password atau kunci di dokumen ini: semua rahasia hanya ada di
+environment variable Vercel dan `.env` lokal (tidak di-commit).
+
+## 1. Arsitektur singkat
+
+```
+Pengguna ──HTTPS──> Vercel (Flask, index.py) ──SQL/TLS──> Neon PostgreSQL
+                         │                    └─────────> Neon Object Storage (S3)
+                         └──HTTPS──> Midtrans Snap (Sandbox) ──webhook──┘
+GitHub asepggwp/sport_reserve_cc (branch main) ──push──> deploy otomatis Vercel
+```
+
+## 2. Deploy
+
+| Langkah | Keterangan |
+|---|---|
+| Sumber kode | Repo `asepggwp/sport_reserve_cc`, branch `main` (terhubung ke project Vercel `sportreserve`) |
+| Pemicu | Setiap push ke `main` membuat deployment Production baru secara otomatis |
+| Entry point | `index.py` (`from run import app`); `vercel.json` menyalin `app/static` ke `public/static` |
+| URL publik | https://sportreserve-taupe.vercel.app |
+
+### Environment variable wajib (Vercel → Settings → Environment Variables)
+
+| Variabel | Fungsi |
+|---|---|
+| `SECRET_KEY` | Kunci sesi Flask (acak, panjang) |
+| `DATABASE_URL` | Koneksi Neon ber-`-pooler`, `sslmode=require` |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET` | Neon Object Storage (bukti bayar, foto, QRIS) |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SIGNATURE_KEY` | Midtrans Snap |
+| `MIDTRANS_IS_PRODUCTION` | `false` untuk Sandbox |
+
+Daftar lengkap (tanpa nilai rahasia) ada di `.env.example`.
+**Setelah menambah atau mengubah variabel, lakukan Redeploy**: nilai baru
+tidak berlaku untuk deployment yang sudah berjalan.
+
+### Checklist sebelum dan sesudah deploy
+
+1. `pytest` lulus di lokal.
+2. Migrasi SQL baru (folder `database/`) sudah dijalankan di Neon, dicoba dulu di branch Neon.
+3. Setelah deploy: `GET /health` mengembalikan `{"status":"ok","database":"ok","storage":"ok"}`.
+4. Coba satu alur: login, buat reservasi, lalu bayar (Sandbox).
+
+## 3. Log dan pemantauan
+
+| Sumber | Isi | Cara membuka |
+|---|---|---|
+| `GET /health` | Status database dan storage (200 ok / 503 error) | Browser atau `curl` |
+| Vercel → Deployments → Build Logs | Error saat build | Dashboard Vercel |
+| Vercel → Logs (Runtime) | Log aplikasi (format `waktu LEVEL [modul] pesan`), termasuk traceback error 500 | Dashboard Vercel, filter level Error |
+| Tabel `log_aktivitas` | Siapa melakukan apa (admin/front office) | Menu **Log Aktivitas** (manager) |
+| Tabel `pembayaran_log` | Setiap notifikasi Midtrans dan order Snap (`snap:<order_id>`) | Neon SQL Editor |
+| Tabel `reservasi_log` | Riwayat perubahan status reservasi | Neon SQL Editor |
+
+Pengguna hanya melihat pesan umum ("Terjadi kesalahan pada server"). Detail
+error (traceback) hanya tercatat di Runtime Logs Vercel.
+
+## 4. Pemulihan
+
+### a. Deploy terbaru merusak aplikasi (rollback kode)
+
+1. Vercel → Deployments → pilih deployment terakhir yang sehat → **Instant Rollback**
+   (atau "Promote to Production"). Aplikasi kembali dalam hitungan detik.
+2. Perbaiki di Git: `git revert <commit-bermasalah>` lalu push ke `main`.
+   Hindari `git push --force` ke `main`.
+3. Periksa `GET /health` dan satu alur reservasi.
+
+> Rollback kode **tidak** mengembalikan perubahan skema database. Migrasi
+> yang sudah dijalankan harus dibalik dengan SQL tersendiri.
+
+### b. Data database rusak atau terhapus
+
+1. Neon Console → Branches → **Restore** (point-in-time) ke waktu sebelum
+   kejadian, atau buat branch baru dari titik waktu tersebut untuk diperiksa dulu.
+2. Jika memakai branch baru, perbarui `DATABASE_URL` di Vercel lalu Redeploy.
+3. Untuk database baru/kosong: jalankan `database/schema.sql`, migrasi di
+   `database/*.sql`, lalu `database/seed_demo.sql` (data contoh fiktif).
+
+### c. Kredensial bocor
+
+1. Rotasi segera: reset password role Neon, buat ulang access key storage,
+   regenerasi Server Key Midtrans, ganti `SECRET_KEY` (semua sesi login keluar).
+2. Perbarui variabel di Vercel dan `.env` lokal, lalu Redeploy.
+3. Jika sempat ter-commit: hapus dari riwayat repo (panduan GitHub
+   "Removing sensitive data") karena rotasi tetap wajib.
+
+## 5. Troubleshooting
+
+| Gejala | Urutan diagnosis |
+|---|---|
+| Halaman tidak terbuka | URL benar? Status deployment di Vercel, Build Logs |
+| HTTP 500 | Runtime Logs Vercel (traceback), environment variable, query |
+| Halaman 503 "Layanan sedang sibuk" | `/health`, status compute Neon (bisa sedang *suspend*/cold start) |
+| "Pembayaran otomatis belum tersedia." | `MIDTRANS_SERVER_KEY`/`MIDTRANS_CLIENT_KEY` belum diisi di Vercel, lalu Redeploy |
+| Sudah bayar tetapi status tetap "menunggu" | Halaman detail mengecek Status API Midtrans tiap 4 detik; cek Notification URL Midtrans = `https://<domain>/midtrans/notification` dan isi `pembayaran_log` |
+| Daftar lapangan kosong | Database belum punya lapangan aktif dengan tarif berlaku hari ini; jalankan `database/seed_demo.sql` di database lokal/latihan |
+| Lambat setelah lama tidak dipakai | Cold start Vercel dan Neon (paket gratis), bukan bug aplikasi |
