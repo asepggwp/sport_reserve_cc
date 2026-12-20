@@ -583,7 +583,7 @@ Sumber rinci: bagian S-1 sampai S-11. Tingkat: P0 mendesak, P1 tinggi, P2 sedang
 | 7 | Query SQL (S-2) | Semua berparameter, tidak ada celah injeksi | - | Aman | S-2 |
 | 8 | Jam dan zona waktu (T-07) | Cek jadwal lewat memakai jam server | P1 | Terbukti | `T-07-sesudah-jadwal-lewat-ditolak-WIB.png` |
 | 9 | Pembayaran Midtrans (S-9) | Signature, nominal, idempoten benar; tanpa pembatas laju (T-08); pembayaran terlambat tak terlihat admin (T-09) | P2 | Terbukti | `T-08-T-09-sesudah-batas-laju-dan-pembayaran-terlambat.png` |
-| 10 | Constraint dan indeks (S-10, T-10) | Indeks log belum ada; anti-bentrok dan constraint lain sudah benar | P2 | Diperbaiki, menunggu izin Acep untuk production | `T-10-sesudah-indeks-query-lebih-cepat.png` |
+| 10 | Constraint dan indeks (S-10, T-10) | Indeks log belum ada; anti-bentrok dan constraint lain sudah benar | P2 | Diterapkan di production | `T-10-sesudah-indeks-query-lebih-cepat.png` |
 | 11 | Konkurensi (S-7) | Dua pengguna serentak: satu berhasil, satu ditolak | - | Aman | S-7, `E1-E4-bentrok-pesan-ramah-dan-masa-tahan.png` |
 | 12 | Tampilan: pop-up notifikasi dan label pembayaran (T-13, T-14) | Pop-up berulang; label "Ditolak" menyesatkan | P2 | Diperbaiki | `T-14-sesudah-label-dibatalkan.png` |
 | 13 | Batas pengecekan | Alur Midtrans sungguhan, unggah ke storage, dan URL publik belum diuji | - | Lihat E7 | - |
@@ -612,11 +612,18 @@ Branch `fix/praktik8-audit-edo`, satu bug satu commit (kecuali T-05/T-11/T-12 ya
 | `e1bbf4c` | T-05, T-11, T-12 | P1/P2 | Isian salah tipe atau panjang ditolak 400, bukan 500 |
 | `724b942` | T-08 | P2 | Pembatas laju pada token dan status Midtrans |
 | `a82c304` | T-09 | P2 | Pembayaran terlambat tercatat di log aktivitas admin |
-| `8ef27e6` | T-10 | P2 | Migrasi indeks log (belum di production, izin Acep) |
+| `8ef27e6` | T-10 | P2 | Migrasi indeks log (sudah di production) |
 | `b3ddc9b` | T-13 | P2 | Pop-up notifikasi tidak muncul ulang, bisa ditutup |
 | `687076d` | T-14 | P2 | Label pembayaran "Dibatalkan" untuk pembatalan pelanggan |
 
 T-02, T-03, T-04, T-06 diperbaiki oleh Asep di `main`.
+
+### T-10: penerapan di production (20 Desember 2026)
+
+- Skema `dev-edo` dibandingkan dengan production lewat Neon: diff kosong.
+- Sebelum: indeks belum ada; `pembayaran_log` 5 baris, `reservasi_log` 22 baris.
+- Dijalankan: dua `CREATE INDEX IF NOT EXISTS` dalam satu transaksi (isi `database/migration_indeks_log.sql`), atas arahan Edo setelah dikonfirmasi aman ke Acep.
+- Sesudah: kedua indeks (`idx_pembayaran_log_pembayaran`, `idx_reservasi_log_reservasi`) terdaftar di production. Tidak ada data yang berubah. Pembatalan bila perlu: `DROP INDEX`.
 
 ## Log perbaikan
 
