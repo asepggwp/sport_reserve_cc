@@ -9,7 +9,7 @@
     <div class="booking-header">
       <span class="section-label">MANAGER</span>
       <h1>Laporan</h1>
-      <p>Ringkasan pendapatan dan reservasi berdasarkan tanggal main. Periode: {{ period_label }}.</p>
+      <p>Ringkasan pendapatan, metode pembayaran, dan transaksi berdasarkan tanggal main. Periode: {{ period_label }}.</p>
     </div>
 
     <nav class="admin-tabs">
@@ -25,7 +25,7 @@
       <div class="admin-stat admin-stat-highlight">
         <span>Pendapatan</span>
         <strong class="admin-stat-money">{{ revenue|rupiah }}</strong>
-        <small>Reservasi dikonfirmasi dan selesai</small>
+        <small>{{ gateway_revenue|rupiah }} lewat Midtrans</small>
       </div>
       <div class="admin-stat">
         <span>Reservasi berhasil</span>
@@ -38,6 +38,97 @@
         <small>Jadwal dilepas kembali</small>
       </div>
     </div>
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Pendapatan per Metode Pembayaran</h2>
+    </div>
+    {% if methods %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Jenis</th>
+            <th>Channel</th>
+            <th>Transaksi</th>
+            <th>Pendapatan</th>
+            <th>Porsi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in methods %}
+          <tr>
+            <td><strong>{{ m.jenis }}</strong></td>
+            <td>{{ m.channel }}</td>
+            <td>{{ m.jumlah }}</td>
+            <td>{{ m.nilai|rupiah }}</td>
+            <td>{{ m.persen }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colspan="2">Total</th>
+            <th>{{ transaction_total }}</th>
+            <th>{{ revenue|rupiah }}</th>
+            <th></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% else %}
+    <p class="admin-note">Belum ada pendapatan pada periode ini.</p>
+    {% endif %}
+
+    <div class="admin-header-row admin-section-head">
+      <h2>Daftar Transaksi</h2>
+      <a
+        class="btn-secondary admin-btn-small"
+        href="{{ url_for('admin_reports.transactions_export', periode=active_period) }}"
+      >Unduh CSV</a>
+    </div>
+    {% if transactions %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Kode</th>
+            <th>Waktu bayar</th>
+            <th>Pelanggan</th>
+            <th>Lapangan</th>
+            <th>Jenis</th>
+            <th>Diverifikasi</th>
+            <th>Jumlah</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in transactions %}
+          <tr>
+            <td>
+              <a href="{{ url_for('admin.reservation_detail', reservation_id=t.id_reservasi) }}">
+                <strong>{{ t.kode_transaksi or "-" }}</strong>
+              </a>
+              {% if t.order_id %}<br /><small>Order Midtrans: {{ t.order_id }}</small>{% endif %}
+            </td>
+            <td>{{ t.paid_wib.strftime("%d-%m-%Y %H:%M") if t.paid_wib else "-" }}</td>
+            <td>{{ t.nama_pelanggan }}</td>
+            <td>
+              {{ t.nama_lapangan }}<br />
+              <small>{{ t.tanggal.strftime("%d-%m-%Y") }} {{ t.jam_mulai.strftime("%H:%M") }}-{{ t.jam_selesai.strftime("%H:%M") }}</small>
+            </td>
+            <td>{{ t.jenis }}<br /><small>{{ t.channel_label }}</small></td>
+            <td>{{ t.verifikasi }}</td>
+            <td>{{ t.total_harga|rupiah }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if transaction_total > transaction_limit %}
+    <p class="admin-note">Menampilkan {{ transaction_limit }} dari {{ transaction_total }} transaksi terbaru. Unduh CSV untuk daftar lengkap.</p>
+    {% endif %}
+    {% else %}
+    <p class="admin-note">Belum ada transaksi pada periode ini.</p>
+    {% endif %}
 
     <div class="admin-header-row admin-section-head">
       <h2>Pendapatan per Lapangan</h2>
