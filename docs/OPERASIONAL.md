@@ -22,6 +22,13 @@ GitHub asepggwp/sport_reserve_cc (branch main) ──push──> deploy otomatis
 | Entry point | `index.py` (`from run import app`); `vercel.json` menyalin `app/static` ke `public/static` |
 | URL publik | https://sportreserve-taupe.vercel.app |
 
+PR di-merge di repo upstream `zingha000/sport_reserve_cc`, tetapi Vercel
+men-deploy dari fork. Setelah merge, **selalu** perbarui fork agar deploy berjalan:
+
+```
+git switch main && git pull origin main && git push fork main
+```
+
 ### Environment variable wajib (Vercel → Settings → Environment Variables)
 
 | Variabel | Fungsi |
@@ -61,14 +68,37 @@ error (traceback) hanya tercatat di Runtime Logs Vercel.
 
 ### a. Deploy terbaru merusak aplikasi (rollback kode)
 
-1. Vercel → Deployments → pilih deployment terakhir yang sehat → **Instant Rollback**
-   (atau "Promote to Production"). Aplikasi kembali dalam hitungan detik.
-2. Perbaiki di Git: `git revert <commit-bermasalah>` lalu push ke `main`.
-   Hindari `git push --force` ke `main`.
+1. Vercel → Deployments → **Instant Rollback** ke deployment sebelumnya.
+   Aplikasi kembali dalam hitungan detik tanpa build ulang.
+2. Perbaiki di Git: `git revert <commit-bermasalah>` lalu push ke `main`
+   (di repo `asepggwp`, sumber deploy Vercel). Hindari `git push --force` ke `main`.
 3. Periksa `GET /health` dan satu alur reservasi.
+4. Setelah perbaikan ter-deploy, deployment terbaru otomatis menjadi
+   production kembali. Jika masih dalam mode rollback, klik **Undo Rollback**.
+
+> **Batas paket Hobby (gratis):** Instant Rollback hanya bisa ke deployment
+> production **tepat sebelumnya**; deployment yang lebih lama memerlukan paket
+> Pro. Untuk kembali lebih jauh, misalnya ke tag `v1.0-stabil`:
+>
+> ```
+> git switch main && git pull origin main
+> git log --oneline --merges v1.0-stabil..HEAD   # PR yang masuk setelah versi stabil
+> git revert --no-edit -m 1 <merge-terbaru>      # ulangi tiap merge, dari yang terbaru
+> git diff --stat v1.0-stabil HEAD               # kosong = kode sudah sama persis
+> git push fork main                             # Vercel men-deploy hasil revert
+> ```
+>
+> `-m 1` wajib karena tiap PR masuk sebagai merge commit. Prosedur ini sudah
+> diuji: me-revert `996a6d3` lalu `e9b535a` menghasilkan kode identik dengan
+> `v1.0-stabil`.
 
 > Rollback kode **tidak** mengembalikan perubahan skema database. Migrasi
 > yang sudah dijalankan harus dibalik dengan SQL tersendiri.
+
+**Riwayat uji pemulihan** (20 Desember 2026): Instant Rollback dari `996a6d3`
+(PR #4) ke `e9b535a` (PR #3) membuat gambar login kembali 404 (bukti versi lama
+aktif), lalu Undo Rollback mengembalikannya ke 200. `/health` tetap `ok` di
+setiap tahap.
 
 ### b. Data database rusak atau terhapus
 
