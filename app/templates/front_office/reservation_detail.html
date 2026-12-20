@@ -124,6 +124,17 @@
           </button>
           <small class="admin-note">Klik gambar untuk memperbesar.</small>
         </div>
+        {% elif reservation.is_midtrans %}
+        <div class="payment-status-card">
+          <h3>Pembayaran Midtrans</h3>
+          {% if reservation.status_pembayaran == "berhasil" %}
+          <p class="admin-note">Dibayar otomatis lewat Midtrans ({{ reservation.midtrans_channel }}). Bukti transfer tidak diperlukan karena pembayaran dikonfirmasi langsung oleh Midtrans.</p>
+          {% elif reservation.status_pembayaran == "menunggu" %}
+          <p class="admin-note">Pelanggan membayar lewat Midtrans ({{ reservation.midtrans_channel }}). Bukti transfer tidak diperlukan; status berubah otomatis setelah Midtrans menerima pembayaran.</p>
+          {% else %}
+          <p class="admin-note">Pembayaran lewat Midtrans ({{ reservation.midtrans_channel }}) tidak selesai (status: {{ reservation.label_pembayaran }}). Bukti transfer tidak diperlukan untuk metode ini.</p>
+          {% endif %}
+        </div>
         {% else %}
         <div class="payment-status-card">
           <h3>Bukti Pembayaran</h3>

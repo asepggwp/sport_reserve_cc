@@ -715,6 +715,18 @@ def _decorate(row):
     item["has_proof"] = has_proof
     item["label_reservasi"] = STATUS_RESERVASI_LABEL.get(status, status)
 
+    # Pembayaran lewat Midtrans tidak memakai bukti transfer.
+    channel = item.get("channel_pembayaran") or ""
+    metode = (item.get("metode_pembayaran") or "").upper()
+    item["is_midtrans"] = (
+        channel.upper().startswith("MIDTRANS_") or metode == "MIDTRANS"
+    )
+    if channel.upper().startswith("MIDTRANS_"):
+        channel = channel[len("MIDTRANS_"):]
+    item["midtrans_channel"] = (
+        channel.replace("_", " ") or "Midtrans"
+    ) if item["is_midtrans"] else ""
+
     if payment_status is None:
         item["label_pembayaran"] = "-"
         item["kelas_pembayaran"] = ""
