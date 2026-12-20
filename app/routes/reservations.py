@@ -755,6 +755,10 @@ def _decorate(row):
         )
         item["kelas_pembayaran"] = payment_status
 
+        # Pelanggan yang membatalkan sendiri bukan "ditolak" oleh admin.
+        if payment_status == "gagal" and status == "dibatalkan":
+            item["label_pembayaran"] = "Dibatalkan"
+
     return item
 
 
