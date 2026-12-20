@@ -8972,3 +8972,10 @@ body.admin-dark .admin-note.error {
 body.front-office .admin-sidebar {
   background: #0d1512;
 }
+
+/* .dark-page bergeser -76px agar hero beranda naik ke bawah navbar. Di halaman
+   admin/front office pembungkusnya ada di tengah halaman, sehingga kartu
+   menimpa tab di atasnya. Netralkan di sana. */
+body.admin-dark .dark-page {
+  margin-top: 0;
+}
