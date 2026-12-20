@@ -438,33 +438,6 @@ endblock %} {% block content %}
             </small>
           </div>
 
-          <div class="manual-payment" id="manualPayment">
-
-            <div class="payment-placeholder" id="qrisContainer">
-              <h3>Bayar dengan QRIS</h3>
-              <p id="qrisMessage">
-                QRIS tampil setelah reservasi dikonfirmasi.
-              </p>
-            </div>
-
-            <div class="form-group">
-              <label>Unggah Bukti Pembayaran</label>
-              <div class="file-upload-field">
-                <button type="button" class="file-upload-btn" data-file-trigger="paymentProof">
-                  Pilih Bukti
-                </button>
-                <span class="file-upload-name" id="paymentProofName">Belum ada file dipilih</span>
-                <input
-                  type="file"
-                  id="paymentProof"
-                  class="file-upload-native"
-                  accept="image/png,image/jpeg,image/webp"
-                />
-              </div>
-              <small>Format JPG, PNG, atau WebP.</small>
-            </div>
-          </div>
-
           <div id="paymentMessage" class="auth-message" hidden></div>
           
           <div id="paymentSuccessActions" hidden>
@@ -478,14 +451,6 @@ endblock %} {% block content %}
           <div class="booking-navigation">
             <button type="button" class="btn-secondary" id="backToStage3">
               Kembali
-            </button>
-            <button
-              type="button"
-              class="btn-primary"
-              id="submitPayment"
-              disabled
-            >
-              Kirim Bukti Pembayaran
             </button>
           </div>
         </div>
@@ -546,7 +511,6 @@ endblock %} {% block content %}
 
 {% endblock %} {% block scripts %}
 <script src="{{ url_for('static', filename='js/payment-methods.js') }}"></script>
-<script src="{{ url_for('static', filename='js/payment-upload.js') }}"></script>
 <script src="{{ url_for('static', filename='js/booking.js') }}"></script>
 <script src="{{ url_for('static', filename='js/midtrans-pay.js') }}"></script>
 {% endblock %}

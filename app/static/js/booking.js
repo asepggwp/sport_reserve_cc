@@ -125,8 +125,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const paymentTotal = document.getElementById("paymentTotal");
   const paymentCountdown = document.getElementById("paymentCountdown");
 
-  const paymentProof = document.getElementById("paymentProof");
-  const submitPayment = document.getElementById("submitPayment");
   const paymentMessage = document.getElementById("paymentMessage");
   const paymentSuccessActions = document.getElementById(
     "paymentSuccessActions",
@@ -155,7 +153,6 @@ document.addEventListener("DOMContentLoaded", function () {
   let countdownInterval = null;
   let reservationCreated = false;
   let reservationId = null;
-  let uploading = false;
   let pendingSlot = null;
   let savedPaymentData = null;
   let savedReservationData = null;
@@ -262,9 +259,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
       confirmButton.disabled = true;
       confirmButton.textContent = "Reservasi Berhasil";
-      paymentProof.disabled = false;
-      submitPayment.disabled = true;
-
       showStage(4);
       return "stage4";
     }
@@ -1142,9 +1136,6 @@ document.addEventListener("DOMContentLoaded", function () {
         paymentReservationStatus.textContent = "Kedaluwarsa";
         paymentStatus.textContent = "Kedaluwarsa";
 
-        submitPayment.disabled = true;
-        paymentProof.disabled = true;
-
         showPaymentMessage(
           "Waktu pembayaran telah habis. Jadwal tidak lagi ditahan.",
           true,
@@ -1152,7 +1143,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (paymentSuccessActions) paymentSuccessActions.hidden = false;
 
-        const navigation = submitPayment.closest(".booking-navigation");
+        const navigation = document
+          .getElementById("backToStage3")
+          .closest(".booking-navigation");
         if (navigation) navigation.hidden = true;
 
         paymentCountdown.textContent = "00:00";
@@ -1204,12 +1197,6 @@ document.addEventListener("DOMContentLoaded", function () {
     setPaymentMode(isAuto, channelName);
 
     if (window.PaymentMethods && payment.method) {
-      if (!isAuto) {
-        PaymentMethods.renderPayment(
-          document.getElementById("qrisContainer"),
-          payment.method,
-        );
-      }
       PaymentMethods.lock();
     }
 
@@ -1221,15 +1208,13 @@ document.addEventListener("DOMContentLoaded", function () {
   // KONFIRMASI RESERVASI KE BACKEND
   // ==========================================
 
-  // Midtrans: tombol bayar saja. Manual: QR + unggah bukti.
+  // Pembayaran hanya lewat Midtrans: tombol bayar saja.
   function setPaymentMode(isAuto, channelName) {
     const toggle = function (id, show) {
       const el = document.getElementById(id);
       if (el) el.style.display = show ? "" : "none";
     };
     toggle("midtransBlock", isAuto);
-    toggle("manualPayment", !isAuto);
-    toggle("submitPayment", !isAuto);
 
     const btn = document.getElementById("payMidtrans");
     if (btn && isAuto) {
@@ -1326,10 +1311,6 @@ document.addEventListener("DOMContentLoaded", function () {
       confirmButton.disabled = true;
       confirmButton.textContent = "Reservasi Berhasil";
 
-      // Upload aktif; tombol kirim aktif setelah file valid dipilih.
-      paymentProof.disabled = false;
-      submitPayment.disabled = true;
-
       showStage(4);
     } catch (error) {
       const message =
@@ -1371,96 +1352,8 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
-  // ==========================================
-  // PEMBAYARAN: UNGGAH BUKTI KE BACKEND
-  // Logika upload ada di static/js/payment-upload.js
-  // ==========================================
-
-  paymentProof.addEventListener("change", function () {
-    const file = paymentProof.files[0];
-
-    paymentMessage.hidden = true;
-    submitPayment.disabled = true;
-
-    if (!file || !reservationCreated) return;
-
-    if (!window.PaymentUpload) {
-      showPaymentMessage(
-        "Skrip upload belum dimuat. Muat ulang halaman.",
-        true,
-      );
-      return;
-    }
-
-    const error = window.PaymentUpload.validate(file);
-
-    if (error) {
-      showPaymentMessage(error, true);
-      return;
-    }
-
-    submitPayment.disabled = false;
-  });
-
   window.getReservationId = function () { return reservationId; };
   window.showPaymentMessage = showPaymentMessage;
-
-  submitPayment.addEventListener("click", async function () {
-    const file = paymentProof.files[0];
-
-    if (!reservationId || !file || uploading || !window.PaymentUpload) return;
-
-    uploading = true;
-    submitPayment.disabled = true;
-    submitPayment.textContent = "Mengunggah...";
-
-    try {
-      const data = await window.PaymentUpload.send(reservationId, file);
-
-      // Bukti sudah terkirim: hold dihentikan server, countdown tidak
-      // diperlukan lagi.
-      if (countdownInterval) {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
-      }
-
-      const countdownCard = paymentCountdown.closest(
-        ".payment-countdown-card",
-      );
-
-      if (countdownCard) countdownCard.style.display = "none";
-
-      paymentReservationStatus.textContent = "Menunggu Verifikasi";
-      paymentStatus.textContent = "Menunggu Verifikasi";
-
-      paymentProof.disabled = true;
-      submitPayment.textContent = "Bukti Terkirim";
-
-      showPaymentMessage(data.message, false);
-
-      if (paymentSuccessActions) paymentSuccessActions.hidden = false;
-
-      // Sembunyikan tombol Kembali/Kirim agar tidak menumpuk dengan
-      // tombol "Lihat Reservasi Saya".
-      const navigation = submitPayment.closest(".booking-navigation");
-      if (navigation) navigation.hidden = true;
-
-      // Alur selesai: state wizard tidak diperlukan lagi.
-      clearState();
-    } catch (error) {
-      showPaymentMessage(
-        error.message || "Gagal mengunggah bukti pembayaran.",
-        true,
-      );
-
-      submitPayment.textContent = "Kirim Bukti Pembayaran";
-
-      // Aktif lagi untuk dicoba ulang, kecuali waktu sudah habis.
-      submitPayment.disabled = paymentProof.disabled;
-    } finally {
-      uploading = false;
-    }
-  });
 
   // ==========================================
   // INISIALISASI
