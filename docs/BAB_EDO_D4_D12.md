@@ -135,7 +135,7 @@ Bila kredensial telanjur terunggah, rotasi password dan pembersihan riwayat dipe
 | T-15 | Pembayaran Midtrans tidak memicu notifikasi lonceng | P2 | Diperbaiki di production; menunggu uji bayar ulang |
 | T-16 | Booking offline kasir selalu error 500 (kolom salah ketik) | P1 | Diperbaiki, terbukti di URL publik |
 | T-17 | Booking offline menempel ke akun lain dengan nama sama | P2 | Diperbaiki, terbukti |
-| T-18 | Booking offline: jam UTC, input tanpa batas, tabrakan menjadi 500 | P3 | Diperbaiki, terbukti |
+| T-18 | Booking offline: jam UTC, input tanpa batas, tabrakan menjadi 500 | P2 | Diperbaiki, terbukti |
 
 **Uji negatif di URL publik setelah merge (20 Des 2026).** 43 uji (peran, kepemilikan, asal
 request, validasi, form admin): **43 lulus, 0 temuan**
