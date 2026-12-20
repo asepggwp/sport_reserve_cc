@@ -1,5 +1,6 @@
 from app.rate_limit import rate_limit, by_user
 from datetime import date, time, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 import secrets
 from psycopg.types.json import Json
@@ -20,7 +21,17 @@ from psycopg.errors import ExclusionViolation
 from app import storage
 from app.database import get_db_connection
 from app.routes.fields import get_fields
-from app.utils import login_required, login_required_page
+from app.utils import json_body, login_required, login_required_page, sesi_valid
+
+WIB = ZoneInfo("Asia/Jakarta")
+
+
+def _sekarang_wib():
+    """Waktu sekarang di WIB tanpa info zona, sebagai pembanding jadwal lapangan.
+
+    Server (Vercel) berjalan di UTC; jadwal disimpan sebagai jam dinding WIB.
+    """
+    return datetime.now(WIB).replace(tzinfo=None)
 
 
 reservations_bp = Blueprint(
@@ -117,7 +128,7 @@ def _get_tariff(cur, field_id, tanggal, start_time, end_time):
 
 @reservations_bp.route("/create/<int:field_id>")
 def create_reservation(field_id):
-    if "user_id" not in session:
+    if not sesi_valid():
         return redirect(url_for("auth.login_page"))
 
     field = _find_field(field_id)
@@ -143,7 +154,7 @@ def check_availability(field_id):
             "message": "Tanggal tidak valid."
         }), 400
 
-    if tanggal < date.today():
+    if tanggal < _sekarang_wib().date():
         return jsonify({
             "success": False,
             "message": "Tanggal sudah lewat."
@@ -310,7 +321,7 @@ def _method_payload(method_id, ewallet, pemilik, nomor):
 )
 @login_required
 def confirm_reservation():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     # Metode pembayaran wajib dipilih di langkah konfirmasi.
     channel_input = str(data.get("channel") or "").strip()
@@ -321,7 +332,14 @@ def confirm_reservation():
             "message": "Pilih metode pembayaran terlebih dahulu."
         }), 400
 
-    field_id = data.get("field_id")
+    try:
+        field_id = int(data.get("field_id"))
+    except (TypeError, ValueError):
+        field_id = None
+
+    if field_id is not None and not 0 < field_id < 2**31:
+        field_id = None
+
     tanggal = _parse_date(data.get("date"))
     start_time = _parse_time(data.get("start_time"))
     end_time = _parse_time(data.get("end_time"))
@@ -329,6 +347,10 @@ def confirm_reservation():
     try:
         duration = Decimal(str(data.get("duration")))
     except (ArithmeticError, ValueError):
+        duration = None
+
+    # "NaN", "Infinity", dan angka raksasa dianggap tidak valid.
+    if duration is not None and not (duration.is_finite() and duration <= 24):
         duration = None
 
     if (
@@ -357,7 +379,7 @@ def confirm_reservation():
 
     start_at = datetime.combine(tanggal, start_time)
 
-    if start_at <= datetime.now():
+    if start_at <= _sekarang_wib():
         return jsonify({
             "success": False,
             "message": "Jadwal yang dipilih sudah lewat."
@@ -744,6 +766,10 @@ def _decorate(row):
             payment_status, payment_status
         )
         item["kelas_pembayaran"] = payment_status
+
+        # Pelanggan yang membatalkan sendiri bukan "ditolak" oleh admin.
+        if payment_status == "gagal" and status == "dibatalkan":
+            item["label_pembayaran"] = "Dibatalkan"
 
     return item
 

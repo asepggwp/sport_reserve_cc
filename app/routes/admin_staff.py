@@ -4,7 +4,8 @@ from werkzeug.security import generate_password_hash
 
 from app.activity_log import catat_aktivitas
 from app.database import get_db_connection
-from app.utils import roles_required, roles_required_page
+from app.routes.auth import EMAIL_RE, MAX_EMAIL, MAX_NAMA, MAX_PASSWORD
+from app.utils import json_body, roles_required, roles_required_page
 
 
 admin_staff_bp = Blueprint("admin_staff", __name__, url_prefix="/admin/staff")
@@ -39,7 +40,7 @@ def staff_list():
 @admin_staff_bp.route("/", methods=["POST"])
 @roles_required("admin")
 def create_staff():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     nama = str(data.get("nama") or "").strip()
     email = str(data.get("email") or "").strip().lower()
@@ -48,12 +49,20 @@ def create_staff():
 
     if not nama or not email or not password:
         return jsonify({"message": "Nama, email, dan password wajib diisi."}), 400
-    if "@" not in email:
+    if len(nama) > MAX_NAMA:
+        return jsonify({
+            "message": "Nama maksimal {} karakter.".format(MAX_NAMA)
+        }), 400
+    if len(email) > MAX_EMAIL or not EMAIL_RE.match(email):
         return jsonify({"message": "Format email tidak valid."}), 400
     if role not in STAFF_ROLES:
         return jsonify({"message": "Peran tidak valid."}), 400
     if len(password) < 8:
         return jsonify({"message": "Password minimal 8 karakter."}), 400
+    if len(password) > MAX_PASSWORD:
+        return jsonify({
+            "message": "Password maksimal {} karakter.".format(MAX_PASSWORD)
+        }), 400
 
     try:
         with get_db_connection() as conn:
@@ -82,7 +91,7 @@ def create_staff():
 @admin_staff_bp.route("/<int:user_id>/status", methods=["POST"])
 @roles_required("admin")
 def set_status(user_id):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     status = data.get("status")
 
     if status not in ("aktif", "nonaktif"):

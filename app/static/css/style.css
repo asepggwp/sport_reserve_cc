@@ -3033,6 +3033,22 @@ a.admin-stat:hover {
   transform: translateY(0);
 }
 
+.notif-toast-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted, #6b7280);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notif-toast-close:hover { color: var(--text); }
+
 .notif-toast.notif-sukses { border-left-color: #16a34a; }
 .notif-toast.notif-ditolak { border-left-color: #dc2626; }
 .notif-toast.notif-info { border-left-color: #d97706; }
