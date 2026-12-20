@@ -20,6 +20,7 @@ from decimal import Decimal, InvalidOperation
 from flask import Blueprint, current_app, jsonify, request, session
 from psycopg.types.json import Json
 
+from app.activity_log import catat_aktivitas
 from app.database import get_db_connection
 from app.rate_limit import by_user, rate_limit
 from app.utils import json_body, login_required
@@ -408,6 +409,21 @@ def _process_event(data):
                     "dan pembayaran '%s' tidak dapat dikonfirmasi otomatis.",
                     kode_transaksi, reservation_before, payment_before
                 )
+
+                # Uang sudah masuk tetapi reservasi kedaluwarsa atau batal:
+                # catat di log aktivitas agar admin menindaklanjuti (refund).
+                if payment_before == "menunggu":
+                    catat_aktivitas(
+                        "pembayaran_terlambat", "reservasi",
+                        row["id_reservasi"],
+                        {
+                            "kode_transaksi": kode_transaksi,
+                            "status_reservasi": reservation_before,
+                            "nominal": str(gross_amount),
+                        },
+                        cur=cur,
+                    )
+
                 return jsonify({"success": True}), 200
 
             if can_confirm:
