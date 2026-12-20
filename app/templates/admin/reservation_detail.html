@@ -6,13 +6,6 @@
 {% block content %}
 <section class="admin-section">
   <div class="container">
-    <a
-      href="{{ url_for('admin.reservation_list') }}"
-      class="back-link"
-    >
-      ← Kembali ke Dashboard
-    </a>
-
     <div class="booking-header">
       <span class="section-label">DETAIL RESERVASI</span>
       <h1>{{ reservation.nama_lapangan }}</h1>
@@ -139,85 +132,6 @@
         <div class="payment-status-card">
           <h3>Bukti Pembayaran</h3>
           <p class="admin-note">Pelanggan belum mengunggah bukti pembayaran.</p>
-        </div>
-        {% endif %}
-
-        {% if reservation.status_reservasi == "menunggu" %}
-        <div
-          class="payment-status-card admin-card-gap"
-          id="reviewPanel"
-          data-reservation-id="{{ reservation.id_reservasi }}"
-        >
-          <h3>Verifikasi Pembayaran</h3>
-
-          <div class="admin-compare">
-            <span class="admin-compare-title">Yang seharusnya diterima</span>
-            <div class="summary-row">
-              <span>Nominal</span>
-              <strong class="admin-compare-amount">{{ reservation.total_harga|rupiah }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>Kode transaksi</span>
-              <strong>{{ reservation.kode_transaksi or "-" }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>Metode dipilih</span>
-              <strong>{{ reservation.channel_pembayaran or "-" }}</strong>
-            </div>
-            {% if method %}
-            <div class="summary-row">
-              <span>Merchant tujuan</span>
-              <strong>{{ method.nama_pemilik }}</strong>
-            </div>
-            {% if method.nomor_akun %}
-            <div class="summary-row">
-              <span>Nomor akun</span>
-              <strong>{{ method.nomor_akun }}</strong>
-            </div>
-            {% endif %}
-            {% endif %}
-          </div>
-
-          <p class="admin-note">
-            Cek riwayat transaksi di aplikasi {{ reservation.channel_pembayaran or "e-wallet" }}
-            merchant, lalu cocokkan dengan bukti di sebelah kiri.
-          </p>
-
-          <div class="admin-check-list">
-            <label class="admin-check">
-              <input type="checkbox" class="review-check" />
-              Nominal di bukti sama dengan nominal di atas
-            </label>
-            <label class="admin-check">
-              <input type="checkbox" class="review-check" />
-              Tujuan pembayaran sesuai merchant
-            </label>
-            <label class="admin-check">
-              <input type="checkbox" class="review-check" />
-              Transaksi tercatat di riwayat e-wallet merchant
-            </label>
-          </div>
-
-          <div class="admin-field">
-            <label for="rejectNote">Alasan penolakan (wajib jika menolak)</label>
-            <textarea
-              id="rejectNote"
-              rows="3"
-              maxlength="500"
-              placeholder="Contoh: Nominal tidak sesuai."
-            ></textarea>
-          </div>
-
-          <div id="reviewMessage" class="auth-message" hidden></div>
-
-          <div class="admin-actions">
-            <button type="button" class="btn-primary" id="approveButton">
-              Verifikasi
-            </button>
-            <button type="button" class="btn-secondary admin-danger" id="rejectButton">
-              Tolak
-            </button>
-          </div>
         </div>
         {% endif %}
 

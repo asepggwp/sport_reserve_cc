@@ -1,4 +1,7 @@
-from flask import Blueprint, abort, render_template, request
+from datetime import datetime
+from decimal import Decimal
+
+from flask import Blueprint, abort, jsonify, render_template, request, session
 
 from app.database import get_db_connection
 from app.routes.admin import (
@@ -10,8 +13,15 @@ from app.routes.admin import (
     SQL_RESERVATION_LOG,
     STATUS_FILTERS,
 )
-from app.routes.reservations import _decorate, _expire_holds
-from app.utils import roles_required_page
+from app.routes.fields import get_fields
+from app.routes.reservations import (
+    _decorate,
+    _expire_holds,
+    _get_tariff,
+    _parse_date,
+    _parse_time,
+)
+from app.utils import roles_required, roles_required_page
 
 
 front_office_bp = Blueprint("front_office", __name__, url_prefix="/fo")
@@ -97,6 +107,7 @@ def reservation_list():
         total=sum(counts.values()),
         reservations=[_decorate(row) for row in rows],
         list_limit=LIST_LIMIT,
+        fields=get_fields(),
     )
 
 
@@ -130,3 +141,145 @@ def reservation_detail(reservation_id):
         logs=logs,
         method=method,
     )
+
+
+def _parse_offline_payload(data):
+    field_id = data.get("field_id")
+    tanggal = _parse_date(data.get("tanggal") or data.get("date"))
+    start_time = _parse_time(data.get("start_time") or data.get("start"))
+    end_time = _parse_time(data.get("end_time") or data.get("end"))
+    nama = str(data.get("nama") or "").strip()
+    no_telepon = str(data.get("no_telepon") or data.get("no_telepon") or "").strip()
+
+    if not isinstance(field_id, int) or field_id is None:
+        return None
+    if tanggal is None or start_time is None or end_time is None:
+        return None
+    if end_time <= start_time:
+        return None
+    if not nama or not no_telepon:
+        return None
+
+    return field_id, tanggal, start_time, end_time, nama, no_telepon
+
+
+@front_office_bp.route("/offline-booking", methods=["POST"])
+@roles_required("front_office")
+def offline_booking():
+    """Buat booking offline (bayar tunai di kasir lapangan futsal).
+
+    Reservasi langsung berstatus 'dikonfirmasi' tanpa pembayaran,
+    sehingga langsung tercatat dan terlihat di halaman front office.
+    """
+    data = request.get_json(silent=True) or {}
+
+    parsed = _parse_offline_payload(data)
+    if parsed is None:
+        return jsonify({
+            "success": False,
+            "message": "Data jadwal tidak lengkap."
+        }), 400
+
+    field_id, tanggal, start_time, end_time, nama, no_telepon = parsed
+
+    if datetime.combine(tanggal, start_time) <= datetime.now():
+        return jsonify({
+            "success": False,
+            "message": "Jadwal yang dipilih sudah lewat."
+        }), 400
+
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({
+            "success": False,
+            "message": "Silakan login terlebih dahulu."
+        }), 401
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            _expire_holds(cur)
+
+            # Pelanggan offline dicocokkan ke akun yang sudah ada
+            # (mis. data pelanggan dari form offline); jika tidak ada,
+            # tetap memakai akun front office (kasir mencatat di strada).
+            cur.execute(
+                "SELECT id_user FROM users WHERE no_telepon = %s OR nama = %s LIMIT 1;",
+                (no_telepon, nama),
+            )
+            user_row = cur.fetchone()
+            if user_row is not None:
+                user_id = user_row["id_user"]
+
+            cur.execute(
+                "SELECT id_lapangan FROM lapangan WHERE id_lapangan = %s AND status = 'aktif';",
+                (field_id,),
+            )
+            if cur.fetchone() is None:
+                abort(404)
+
+            # Jadwal tidak boleh bertabrakan dengan slot yang sudah ada.
+            cur.execute("""
+                SELECT jam_mulai, jam_selesi
+                FROM reservasi
+                WHERE id_lapangan = %s
+                  AND tanggal = %s
+                  AND status_reservasi IN ('ditahan', 'menunggu', 'dikonfirmasi')
+                  AND (status_reservasi <> 'ditahan' OR hold_expires_at > NOW())
+                ORDER BY jam_mulai;
+            """, (field_id, tanggal))
+
+            for row in cur.fetchall():
+                if row["jam_mulai"] < end_time and row["jam_selesi"] > start_time:
+                    return jsonify({
+                        "success": False,
+                        "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
+                    }), 409
+
+            price_row = _get_tariff(cur, field_id, tanggal, start_time, end_time)
+            if price_row is None:
+                return jsonify({
+                    "success": False,
+                    "message": "Tarif tidak tersedia untuk jadwal tersebut."
+                }), 400
+
+            minutes = int((end_time - start_time).total_seconds() // 60)
+            duration = Decimal(minutes) / Decimal(60)
+            harga_per_jam = Decimal(str(price_row["harga_per_jam"]))
+            total = harga_per_jam * duration
+
+            cur.execute("""
+                INSERT INTO reservasi (
+                    id_user,
+                    id_lapangan,
+                    tanggal,
+                    jam_mulai,
+                    jam_selesi,
+                    durasi_jam,
+                    harga_per_jam,
+                    total_harga,
+                    status_reservasi,
+                    hold_expires_at
+                )
+                VALUES (
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, 'dikonfirmasi', NULL
+                )
+                RETURNING id_reservasi;
+            """, (
+                user_id,
+                field_id,
+                tanggal,
+                start_time,
+                end_time,
+                duration,
+                harga_per_jam,
+                total,
+            ))
+
+            reservation_id = cur.fetchone()["id_reservasi"]
+
+    return jsonify({
+        "success": True,
+        "message": "Booking offline berhasil dibuat. Bayar tunai di kasir lapangan futsal.",
+        "reservation": {"id": reservation_id},
+    }), 201

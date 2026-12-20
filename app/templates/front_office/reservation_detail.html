@@ -6,15 +6,8 @@
 {% block content %}
 <section class="admin-section">
   <div class="container">
-    <a
-      href="{{ url_for('front_office.reservation_list') }}"
-      class="back-link"
-    >
-      ← Kembali ke Reservasi
-    </a>
-
     <div class="booking-header">
-      <span class="section-label">DETAIL RESERVASI</span>
+      <span class="section-label">KASIR LAPANGAN FUTSAL</span>
       <h1>{{ reservation.nama_lapangan }}</h1>
       <p>Kode transaksi: <strong>{{ reservation.kode_transaksi or "-" }}</strong></p>
     </div>
@@ -70,7 +63,7 @@
           </div>
           <div class="summary-row">
             <span>Metode Pembayaran</span>
-            <strong>{{ reservation.channel_pembayaran or "-" }}</strong>
+            <strong>{{ reservation.channel_pembayaran or "Tunai (offline)" }}</strong>
           </div>
           <div class="summary-row">
             <span>Status Pembayaran</span>

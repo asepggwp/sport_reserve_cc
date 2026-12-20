@@ -6,10 +6,6 @@
 {% block content %}
 <section class="admin-section">
   <div class="container">
-    <a href="{{ url_for('admin_fields.list_fields') }}" class="back-link">
-      ← Kembali ke Daftar Lapangan
-    </a>
-
     <div class="booking-header">
       <span class="section-label">{{ "KELOLA LAPANGAN" if field else "LAPANGAN BARU" }}</span>
       <h1>{{ field.nama_lapangan if field else "Tambah Lapangan" }}</h1>

@@ -12,7 +12,7 @@
   />
   {% block styles %}{% endblock %}
 </head>
-<body class="admin-body">
+<body class="admin-body admin-dark front-office">
   <div class="admin-shell">
     <aside class="admin-sidebar">
       <a href="{{ url_for('front_office.dashboard') }}" class="admin-brand">
@@ -25,13 +25,13 @@
           href="{{ url_for('front_office.dashboard') }}"
           class="admin-nav-link{% if active_menu == 'dashboard' %} active{% endif %}"
         >
-          <span class="admin-nav-icon">▦</span> Dashboard
+          <span class="admin-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span> Dashboard
         </a>
         <a
           href="{{ url_for('front_office.reservation_list') }}"
           class="admin-nav-link{% if active_menu == 'reservations' %} active{% endif %}"
         >
-          <span class="admin-nav-icon">☰</span> Reservasi
+          <span class="admin-nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/></svg></span> Reservasi
         </a>
       </nav>
 
