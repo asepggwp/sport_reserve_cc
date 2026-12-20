@@ -55,46 +55,65 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_notifikasi_user
     ON public.notifikasi USING btree (id_user, dibaca, dibuat_pada DESC);
 
-CREATE OR REPLACE FUNCTION notify_reservation_status()
-RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION public.fn_notifikasi_reservasi()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_kode TEXT;
 BEGIN
-    IF NEW.status_reservasi IS DISTINCT FROM OLD.status_reservasi THEN
-        IF NEW.status_reservasi = 'dikonfirmasi' THEN
-            INSERT INTO notifikasi (
-                id_reservasi, id_user, jenis, judul, pesan
-            )
-            VALUES (
-                NEW.id_reservasi,
-                NEW.id_user,
-                'sukses',
-                'Pembayaran terverifikasi',
-                'Reservasi Anda telah dikonfirmasi. E-tiket sudah tersedia.'
-            );
-        ELSIF NEW.status_reservasi = 'dibatalkan'
-              AND OLD.status_reservasi = 'menunggu' THEN
-            INSERT INTO notifikasi (
-                id_reservasi, id_user, jenis, judul, pesan
-            )
-            VALUES (
-                NEW.id_reservasi,
-                NEW.id_user,
-                'ditolak',
-                'Pembayaran ditolak',
-                'Bukti pembayaran tidak dapat diverifikasi. '
-                || 'Reservasi dibatalkan dan jadwal dilepas.'
-            );
-        END IF;
+    IF NEW.status_reservasi IS NOT DISTINCT FROM OLD.status_reservasi THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT kode_transaksi INTO v_kode
+    FROM pembayaran
+    WHERE id_reservasi = NEW.id_reservasi
+    ORDER BY id_pembayaran DESC
+    LIMIT 1;
+
+    v_kode := COALESCE(v_kode, '#' || NEW.id_reservasi);
+
+    -- 'menunggu' = verifikasi manual, 'ditahan' = Midtrans (otomatis)
+    IF OLD.status_reservasi IN ('menunggu', 'ditahan')
+       AND NEW.status_reservasi = 'dikonfirmasi' THEN
+        INSERT INTO notifikasi (id_user, id_reservasi, jenis, judul, pesan)
+        VALUES (
+            NEW.id_user, NEW.id_reservasi, 'sukses',
+            'Pembayaran terverifikasi',
+            'Reservasi ' || v_kode || ' dikonfirmasi. E-tiket sudah bisa dibuka.'
+        );
+
+    ELSIF OLD.status_reservasi = 'menunggu'
+          AND NEW.status_reservasi = 'dibatalkan' THEN
+        INSERT INTO notifikasi (id_user, id_reservasi, jenis, judul, pesan)
+        VALUES (
+            NEW.id_user, NEW.id_reservasi, 'ditolak',
+            'Pembayaran ditolak',
+            'Reservasi ' || v_kode || ' dibatalkan. Buka detail untuk melihat alasannya.'
+        );
+
+    ELSIF OLD.status_reservasi = 'ditahan'
+          AND NEW.status_reservasi = 'kedaluwarsa' THEN
+        INSERT INTO notifikasi (id_user, id_reservasi, jenis, judul, pesan)
+        VALUES (
+            NEW.id_user, NEW.id_reservasi, 'info',
+            'Waktu pembayaran habis',
+            'Reservasi ' || v_kode || ' kedaluwarsa dan jadwalnya dilepas.'
+        );
     END IF;
 
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$function$;
 
+-- Nama trigger/fungsi disamakan dengan yang terpasang di Neon (T-15).
 DROP TRIGGER IF EXISTS trg_notify_reservation_status ON reservasi;
+DROP TRIGGER IF EXISTS trg_notifikasi_reservasi ON reservasi;
 
-CREATE TRIGGER trg_notify_reservation_status
+CREATE TRIGGER trg_notifikasi_reservasi
     AFTER UPDATE OF status_reservasi ON reservasi
     FOR EACH ROW
-    EXECUTE FUNCTION notify_reservation_status();
+    EXECUTE FUNCTION fn_notifikasi_reservasi();
 
 COMMIT;
