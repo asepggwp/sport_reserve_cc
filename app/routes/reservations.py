@@ -1,5 +1,6 @@
 from app.rate_limit import rate_limit, by_user
 from datetime import date, time, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 import secrets
 from psycopg.types.json import Json
@@ -21,6 +22,16 @@ from app import storage
 from app.database import get_db_connection
 from app.routes.fields import get_fields
 from app.utils import login_required, login_required_page, sesi_valid
+
+WIB = ZoneInfo("Asia/Jakarta")
+
+
+def _sekarang_wib():
+    """Waktu sekarang di WIB tanpa info zona, sebagai pembanding jadwal lapangan.
+
+    Server (Vercel) berjalan di UTC; jadwal disimpan sebagai jam dinding WIB.
+    """
+    return datetime.now(WIB).replace(tzinfo=None)
 
 
 reservations_bp = Blueprint(
@@ -143,7 +154,7 @@ def check_availability(field_id):
             "message": "Tanggal tidak valid."
         }), 400
 
-    if tanggal < date.today():
+    if tanggal < _sekarang_wib().date():
         return jsonify({
             "success": False,
             "message": "Tanggal sudah lewat."
@@ -357,7 +368,7 @@ def confirm_reservation():
 
     start_at = datetime.combine(tanggal, start_time)
 
-    if start_at <= datetime.now():
+    if start_at <= _sekarang_wib():
         return jsonify({
             "success": False,
             "message": "Jadwal yang dipilih sudah lewat."
