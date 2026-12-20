@@ -151,7 +151,7 @@ database uji, bukan production.
 | T07 | Pembayaran otomatis berhasil (Sandbox) | **(isi)** (bagian Asep) | Belum diuji | - |
 | T08 | Webhook kejadian sama dua kali | Kiriman ke-1: reservasi `dikonfirmasi`, pembayaran `berhasil`. Kiriman ke-2: HTTP 200 "Notifikasi sudah diproses"; baris `pembayaran_log` tetap 1, status tidak berubah | Lulus (uji lokal, kunci uji) | `T08-webhook-ganda-diproses-sekali.png` |
 | T09 | Akses lintas peran | Pelanggan dan staf ditolak 403; pelanggan B tidak bisa melihat atau membatalkan reservasi A (404); kontrol sah 200 | Lulus (URL publik) | `D9-URL-publik-...-1.png`, `...-2-43-dari-43.png` |
-| T10 | Laporan keuangan cocok dengan database | **(isi)** (bagian Asep) | Belum diuji | - |
+| T10 | Laporan keuangan cocok dengan database | Dashboard admin di URL publik menampilkan 3 reservasi dikonfirmasi dan pendapatan terkonfirmasi Rp400.000; SELECT di Neon production menghasilkan 3 baris dan total 400000.00. Angka sama. Halaman Laporan (periode Semua) belum difoto **(isi bila ada)** | Lulus (dashboard); Laporan menunggu bukti | `T10-production-1-cabang-production-query.png`, `T10-production-2-select-3-transaksi-400000.png`, `T10-production-3-dashboard-publik-3-dikonfirmasi-Rp400000.png` |
 
 **Uji negatif tambahan (di luar T01 sampai T10).** Origin atau Referer asing ditolak 403;
 durasi `NaN`, `Infinity`, atau id lapangan berupa teks ditolak 400; reservasi di luar jam
