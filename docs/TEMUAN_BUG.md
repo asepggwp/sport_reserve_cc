@@ -53,7 +53,7 @@ Area: `SQL` Backend dan SQL, `SEC` Keamanan, `BUG` Bug fungsi, `JAM` Waktu opera
 | T-15 | BUG | Pelanggan yang membayar lewat Midtrans tidak mendapat notifikasi "Pembayaran terverifikasi" di lonceng. Trigger di database hanya membuat notifikasi sukses untuk perubahan `menunggu` ke `dikonfirmasi` (verifikasi manual), sedangkan Midtrans mengubah `ditahan` langsung ke `dikonfirmasi`. Di production, reservasi #13 dan #19 (dibayar Midtrans, dikonfirmasi) tidak punya baris notifikasi | Fungsi `fn_notifikasi_reservasi()` dan trigger `trg_notifikasi_reservasi` di Neon (dev-edo dan production); berkas `database/notifications.sql` di repo berbeda dari yang terpasang | Bayar QRIS Midtrans sampai Dikonfirmasi, lihat lonceng | **P2** (disetujui Edo) | Diperbaiki (dev-edo dan production, 20 Des 2026) | `database/migration_notifikasi_midtrans.sql` | SELECT notifikasi untuk reservasi 13 dan 19 kosong. Sesudah: `uji_t15_notifikasi_midtrans.py` di dev-edo, webhook Midtrans membuat 1 notifikasi "Pembayaran terverifikasi" (sebelumnya 0); suite 202 lulus | Notifikasi #13 dan #19 tidak dibuat ulang (kejadian lampau) |
 | T-16 | BUG | Booking offline kasir (`POST /fo/offline-booking`) selalu error 500 untuk pemesanan yang sah. Query cek bentrok dan INSERT memakai nama kolom `jam_selesi`, padahal kolomnya `jam_selesai`. Sesudah itu masih ada kesalahan kedua: `end_time - start_time` mengurangkan dua objek `time` (TypeError), jadi memperbaiki ejaan saja belum cukup | `app/routes/front_office.py` baris 222, 232, 256 dan penghitungan durasi | Masuk sebagai front office, kirim jadwal valid | **P1** (usulan; fitur utama kasir tidak bisa dipakai, risiko saat demo) | Diperbaiki | `9ab295c` | `uji_s12_booking_offline.py`: uji 4, 5, 6 gagal dengan HTTP 500 dan `UndefinedColumn: jam_selesi` | Sesudah: uji 4, 5, 6 lulus (201 dan 409); `tests/test_offline_booking.py` |
 | T-17 | BUG | Pelanggan offline dicocokkan dengan `WHERE no_telepon = ... OR nama = ... LIMIT 1`. Kasir yang mengetik nama yang sama dengan akun lain (bahkan admin) membuat reservasi menempel ke akun orang itu, dan datanya muncul di riwayatnya | `front_office.py` pencocokan `user_row` | Booking offline dengan nama yang sudah dipakai akun lain | **P2** (usulan) | Diperbaiki | `a44b29e` | Terbaca dari kode; diuji setelah T-16 diperbaiki | Sesudah: uji 10 lulus, booking tidak menempel ke akun admin |
-| T-18 | BUG | Tiga kelemahan kecil: (1) cek jadwal lewat memakai `datetime.now()` (UTC di Vercel), bukan WIB seperti perbaikan T-07, sehingga jadwal yang sudah lewat sampai 7 jam masih diterima; (2) nama dan nomor telepon tanpa batas panjang, 5000 huruf menyebabkan 500; (3) tabrakan jadwal pada saat bersamaan hanya ditangkap constraint database dan menjadi 500, bukan 409 | `front_office.py` | Booking offline dengan jadwal beberapa jam lalu, nama panjang, atau dua kasir bersamaan | **P3** (usulan) | Diperbaiki | `27c33af` | Uji 8 (nama panjang) menghasilkan 500; poin lain dari kode | Sesudah: nama 5000 huruf ditolak 400; jadwal memakai `_sekarang_wib`; tabrakan menjadi 409 |
+| T-18 | BUG | Tiga kelemahan kecil: (1) cek jadwal lewat memakai `datetime.now()` (UTC di Vercel), bukan WIB seperti perbaikan T-07, sehingga jadwal yang sudah lewat sampai 7 jam masih diterima; (2) nama dan nomor telepon tanpa batas panjang, 5000 huruf menyebabkan 500; (3) tabrakan jadwal pada saat bersamaan hanya ditangkap constraint database dan menjadi 500, bukan 409 | `front_office.py` | Booking offline dengan jadwal beberapa jam lalu, nama panjang, atau dua kasir bersamaan | **P2** (disetujui Edo) | Diperbaiki | `27c33af` | Uji 8 (nama panjang) menghasilkan 500; poin lain dari kode | Sesudah: nama 5000 huruf ditolak 400; jadwal memakai `_sekarang_wib`; tabrakan menjadi 409 |
 
 Catatan T-01: dibaca dari kode, belum dibuktikan lewat uji. Perlu diulang di
 `dev-edo` sebelum dinilai.
@@ -548,6 +548,19 @@ Fitur: kasir front office membuat reservasi untuk pelanggan yang datang langsung
 | Nama sama dengan akun admin tidak membuat booking menempel ke akun itu | Gagal (T-17); **lulus** sesudah perbaikan |
 
 Hasil sebelum perbaikan: 5 dari 9 lulus; sesudah T-16 sampai T-18: 10 dari 10 lulus. Kontrol akses aman sejak awal; fungsi utama rusak karena kesalahan ketik nama kolom. Catatan desain: booking tunai tidak membuat baris `pembayaran`, sehingga tidak masuk halaman Laporan (pendapatan hanya dari pembayaran berhasil); ini dicatat sebagai keterbatasan di D12.
+
+### S-13. Uji kinerja sederhana (21 Desember 2026, pukul 00:59 WIB)
+
+Metode ringan sesuai Materi 14 hlm. 23: lima kali permintaan per halaman ke URL publik dari komputer Edo (Indonesia), tanpa login, tanpa beban besar. Ini observasi, bukan benchmark kapasitas.
+
+| Halaman | HTTP | Waktu respons (lima percobaan) |
+|---|---|---|
+| `/health` | 200 | 1,84 sampai 2,32 detik (rata-rata sekitar 1,96) |
+| `/` (beranda) | 200 | 3,46 sampai 3,60 detik (rata-rata sekitar 3,52) |
+| `/fields/` (daftar lapangan) | 200 | 2,06 sampai 2,11 detik (rata-rata sekitar 2,09) |
+| `/static/css/style.css` | 200 | 0,65 sampai 1,01 detik (rata-rata sekitar 0,81) |
+
+Hasil stabil antar percobaan dan semua HTTP 200. Berkas statis sekitar 0,8 detik menunjukkan sebagian waktu berasal dari jarak jaringan; halaman yang membaca database lebih lambat (2 sampai 3,5 detik) karena fungsi serverless dan Neon gratis. Kondisi awal: layanan sudah aktif (bukan idle panjang). Catatan untuk demo: buka aplikasi beberapa menit sebelum mulai agar tidak terkena cold start, dan jangan menyebut angka ini sebagai kapasitas.
 
 ## Bukti tugas Acep (E1 sampai E7)
 
