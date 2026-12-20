@@ -149,6 +149,34 @@ def create_token(reservation_id):
 
     minutes_left = max(1, math.ceil(seconds_left / 60))
 
+    # Pakai ulang token Snap yang masih berlaku: tiap token baru membuat
+    # order Midtrans baru, sehingga QR/VA dari popup sebelumnya hangus.
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT payload->>'token' AS token
+                    FROM pembayaran_log
+                    WHERE id_pembayaran = %s
+                      AND event_reference LIKE 'snap:%%'
+                      AND payload->>'token' IS NOT NULL
+                      AND (payload->>'channel') IS NOT DISTINCT FROM %s
+                      AND (payload->>'expires_at')::timestamptz > NOW()
+                    ORDER BY id_log DESC
+                    LIMIT 1
+                """, (row["id_pembayaran"],
+                       str(row["channel_pembayaran"] or "")))
+                reuse = cur.fetchone()
+        if reuse is not None:
+            return jsonify({
+                "success": True,
+                "token": reuse["token"],
+                "client_key": client_key,
+                "snap_js": SNAP_JS[is_production],
+            })
+    except Exception as exc:  # gagal cek -> buat token baru saja
+        current_app.logger.warning("Cek token Snap lama gagal: %s", exc)
+
     # order_id unik per percobaan; kode_transaksi = bagian sebelum suffix.
     order_id = "{}-{}".format(
         row["kode_transaksi"], secrets.token_hex(2).upper()
@@ -205,7 +233,12 @@ def create_token(reservation_id):
                     ON CONFLICT (event_reference) DO NOTHING
                 """, (
                     row["id_pembayaran"], "snap:" + order_id,
-                    Json({"order_id": order_id})
+                    Json({
+                        "order_id": order_id,
+                        "token": data["token"],
+                        "channel": str(row["channel_pembayaran"] or ""),
+                        "expires_at": row["hold_expires_at"].isoformat(),
+                    })
                 ))
     except Exception as exc:  # pencatatan tidak boleh menggagalkan bayar
         current_app.logger.warning("Gagal mencatat order Snap: %s", exc)
