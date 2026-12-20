@@ -92,6 +92,19 @@ ditolak; di luar jam operasional ditolak dengan pesan 409.
 *Variabel lingkungan dan penjelasan webhook ber-signature dari sisi operasional diisi Asep;
 temuan Midtrans ada di S-9.*
 
+**Enam pemeriksaan keamanan minimum** (Materi 14 hlm. 15) dan hasilnya:
+
+| No | Pemeriksaan | Hasil | Bukti |
+|---|---|---|---|
+| 1 | Password dan DATABASE_URL tidak ditulis di kode atau GitHub | Lulus. 33 commit di semua branch diperiksa: tidak ada rahasia asli, `.env` tidak pernah masuk Git, `.env.example` hanya berisi contoh | S-1 di `TEMUAN_BUG.md` |
+| 2 | Koneksi database memakai TLS | Lulus. URL koneksi aplikasi berisi `sslmode=require`; server menolak koneksi tanpa TLS dengan pesan "connection is insecure (try using sslmode=require)". Dibuktikan di cabang `dev-edo`; production memakai penyedia dan pengaturan yang sama (dicatat di `OPERASIONAL.md`, nilai di Vercel tersembunyi sehingga tidak diperiksa langsung) | Uji 20 Des 2026 |
+| 3 | SQL dibangun dengan parameter | Lulus. Semua query memakai parameter, tidak ada penggabungan input | S-2 |
+| 4 | Semua input diperiksa ulang di server | Lulus. Uji negatif di URL publik: 43 uji, 43 lulus; perbaikan T-04, T-05, T-06, T-11, T-12 | `D9-URL-publik-...-2-43-dari-43.png` |
+| 5 | Error rinci di log, pengguna mendapat pesan umum | Lulus. Mode debug dimatikan (T-02); kesalahan server hanya menampilkan "Terjadi kesalahan pada server", rincian tercatat di Runtime Logs Vercel | T-02, `OPERASIONAL.md` |
+| 6 | Data fiktif dan akses administrasi dibatasi | Lulus. Seluruh akun dan data uji fiktif (`uji-neg-*@loadtest.local`) dan dihapus setelah uji; halaman dan API admin menolak pengguna lain (403) | S-3, uji R1 sampai R11 |
+
+Bila kredensial telanjur terunggah, rotasi password dan pembersihan riwayat diperlukan; hal ini **tidak terjadi** karena S-1 tidak menemukan kebocoran.
+
 **Ringkasan audit.** Tabel lengkap 12 area ada di `docs/TEMUAN_BUG.md` bagian E3.
 
 | Area | Hasil |
