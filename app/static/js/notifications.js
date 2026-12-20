@@ -3,8 +3,28 @@
   const POLL_MS = 30000;
   const TOAST_MS = 9000;
 
+  // ID notifikasi terakhir yang sudah dimunculkan sebagai pop-up. Disimpan di
+  // browser supaya pop-up yang sama tidak muncul lagi di tiap halaman.
+  const TOAST_KEY = "sr_notif_toasted";
+
+  function readToasted() {
+    try {
+      return parseInt(localStorage.getItem(TOAST_KEY), 10) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveToasted(id) {
+    try {
+      localStorage.setItem(TOAST_KEY, String(id));
+    } catch {
+      // penyimpanan diblokir: pop-up mungkin muncul ulang, tidak fatal
+    }
+  }
+
   let unread = 0;
-  let toastedId = 0;
+  let toastedId = readToasted();
   let panelOpen = false;
   let closeTimer = null;
   let bell, badge, panel, list;
@@ -93,18 +113,30 @@
 
     toast.appendChild(create("strong", "", item.judul));
     toast.appendChild(create("span", "", item.pesan));
+
+    function dismiss() {
+      toast.classList.remove("show");
+      setTimeout(function () {
+        toast.remove();
+      }, 400);
+    }
+
+    const close = create("button", "notif-toast-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Tutup pemberitahuan");
+    close.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    });
+    toast.appendChild(close);
     document.body.appendChild(toast);
 
     requestAnimationFrame(function () {
       toast.classList.add("show");
     });
 
-    setTimeout(function () {
-      toast.classList.remove("show");
-      setTimeout(function () {
-        toast.remove();
-      }, 400);
-    }, TOAST_MS);
+    setTimeout(dismiss, TOAST_MS);
   }
 
   async function load() {
@@ -132,6 +164,7 @@
       data.items.forEach(function (item) {
         if (!item.dibaca && item.id > toastedId) toastedId = item.id;
       });
+      saveToasted(toastedId);
     } catch {
       // Gagal sementara (jaringan): coba lagi pada polling berikutnya.
     }
