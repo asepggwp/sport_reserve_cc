@@ -90,3 +90,10 @@ class Config:
         S3_MAX_ATTEMPTS = max(int(os.getenv("S3_MAX_ATTEMPTS", "2")), 1)
     except ValueError:
         S3_MAX_ATTEMPTS = 2
+
+    # Midtrans (Snap). Kunci hanya dari environment variable.
+    MIDTRANS_SERVER_KEY = os.getenv("MIDTRANS_SERVER_KEY")
+    MIDTRANS_CLIENT_KEY = os.getenv("MIDTRANS_CLIENT_KEY")
+    MIDTRANS_IS_PRODUCTION = (
+        os.getenv("MIDTRANS_IS_PRODUCTION", "false").lower() == "true"
+    )

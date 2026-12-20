@@ -21,6 +21,7 @@ def create_app():
     from app.routes.admin_reports import admin_reports_bp
     from app.routes.field_photos import field_photos_bp, admin_field_photos_bp
     from app.routes.admin_logs import admin_logs_bp
+    from app.routes.midtrans import midtrans_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(fields_bp)
@@ -37,6 +38,7 @@ def create_app():
     app.register_blueprint(field_photos_bp)
     app.register_blueprint(admin_field_photos_bp)
     app.register_blueprint(admin_logs_bp)
+    app.register_blueprint(midtrans_bp)
 
     register_error_handlers(app)
 
