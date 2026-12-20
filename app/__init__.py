@@ -1,11 +1,13 @@
 from flask import Flask, render_template
 from app.config import Config
 from app.errors import register_error_handlers
+from app.security import register_security
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    register_security(app)
 
     # Register Blueprint
     from app.routes.auth import auth_bp
@@ -43,7 +45,6 @@ def create_app():
     register_error_handlers(app)
 
     # Landing Page
-        # Landing Page
     @app.route("/")
     def home():
         from app.home_data import get_home_data
