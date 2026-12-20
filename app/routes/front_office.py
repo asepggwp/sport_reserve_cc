@@ -6,7 +6,6 @@ from flask import Blueprint, abort, jsonify, render_template, request, session
 
 from app.database import get_db_connection
 from app.routes.admin import (
-    DEFAULT_FILTER,
     LIST_LIMIT,
     SQL_ADMIN_SELECT,
     SQL_COUNT_BY_STATUS,
@@ -40,11 +39,10 @@ SQL_TODAY_FILTER = """
     ORDER BY r.jam_mulai, l.nama_lapangan;
 """
 
-SQL_PENDING_FILTER = """
-    WHERE r.status_reservasi = 'menunggu'
-    ORDER BY r.dibuat_pada ASC
-    LIMIT 5;
-"""
+# Pembayaran Midtrans dan booking offline langsung 'dikonfirmasi', jadi kasir
+# tidak lagi memakai kategori 'Perlu verifikasi' (admin tetap memilikinya).
+FO_STATUS_FILTERS = [f for f in STATUS_FILTERS if f[0] != "menunggu"]
+FO_DEFAULT_FILTER = "dikonfirmasi"
 
 
 @front_office_bp.route("/", methods=["GET"])
@@ -66,23 +64,21 @@ def dashboard():
             cur.execute(SQL_ADMIN_SELECT + SQL_TODAY_FILTER)
             today = cur.fetchall()
 
-            cur.execute(SQL_ADMIN_SELECT + SQL_PENDING_FILTER)
-            pending = cur.fetchall()
-
     return render_template(
         "front_office/dashboard.html",
         counts=counts,
         today_date=today_date,
         today=[_decorate(row) for row in today],
-        pending=[_decorate(row) for row in pending],
     )
 
 
 @front_office_bp.route("/reservations", methods=["GET"])
 @roles_required_page("front_office")
 def reservation_list():
-    valid_filters = {key for key, _ in STATUS_FILTERS}
-    requested_status = request.args.get("status")
+    valid_filters = {key for key, _ in FO_STATUS_FILTERS}
+    active_status = request.args.get("status", FO_DEFAULT_FILTER)
+    if active_status not in valid_filters:
+        active_status = FO_DEFAULT_FILTER
 
     with get_db_connection() as conn:
         with conn.cursor() as cur:
@@ -93,16 +89,6 @@ def reservation_list():
                 row["status_reservasi"]: row["jumlah"]
                 for row in cur.fetchall()
             }
-
-            if requested_status in valid_filters:
-                active_status = requested_status
-            elif counts.get(DEFAULT_FILTER, 0) > 0:
-                active_status = DEFAULT_FILTER
-            else:
-                # Pembayaran Midtrans langsung 'dikonfirmasi', sehingga
-                # 'Perlu verifikasi' sering kosong; tampilkan yang sudah
-                # dikonfirmasi agar halaman tidak terlihat kosong.
-                active_status = "dikonfirmasi"
 
             query = SQL_ADMIN_SELECT
             params = ()
@@ -115,7 +101,7 @@ def reservation_list():
 
     return render_template(
         "front_office/reservations.html",
-        filters=STATUS_FILTERS,
+        filters=FO_STATUS_FILTERS,
         active_status=active_status,
         counts=counts,
         total=sum(counts.values()),
