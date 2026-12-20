@@ -18,6 +18,7 @@ from app.routes.reservations import (
     _decorate,
     _expire_holds,
     _get_tariff,
+    _minutes,
     _parse_date,
     _parse_time,
 )
@@ -219,7 +220,7 @@ def offline_booking():
 
             # Jadwal tidak boleh bertabrakan dengan slot yang sudah ada.
             cur.execute("""
-                SELECT jam_mulai, jam_selesi
+                SELECT jam_mulai, jam_selesai
                 FROM reservasi
                 WHERE id_lapangan = %s
                   AND tanggal = %s
@@ -229,7 +230,7 @@ def offline_booking():
             """, (field_id, tanggal))
 
             for row in cur.fetchall():
-                if row["jam_mulai"] < end_time and row["jam_selesi"] > start_time:
+                if row["jam_mulai"] < end_time and row["jam_selesai"] > start_time:
                     return jsonify({
                         "success": False,
                         "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
@@ -242,7 +243,7 @@ def offline_booking():
                     "message": "Tarif tidak tersedia untuk jadwal tersebut."
                 }), 400
 
-            minutes = int((end_time - start_time).total_seconds() // 60)
+            minutes = _minutes(end_time) - _minutes(start_time)
             duration = Decimal(minutes) / Decimal(60)
             harga_per_jam = Decimal(str(price_row["harga_per_jam"]))
             total = harga_per_jam * duration
@@ -253,7 +254,7 @@ def offline_booking():
                     id_lapangan,
                     tanggal,
                     jam_mulai,
-                    jam_selesi,
+                    jam_selesai,
                     durasi_jam,
                     harga_per_jam,
                     total_harga,
