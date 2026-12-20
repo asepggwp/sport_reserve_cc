@@ -1,3 +1,6 @@
+import logging
+import re
+
 from flask import (
     Blueprint,
     request,
@@ -14,6 +17,44 @@ from app.rate_limit import rate_limit, by_ip, by_ip_and_email
 
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+log = logging.getLogger(__name__)
+
+# Batas sesuai kolom tabel users (nama 100, email 150, no_telepon 20).
+MAX_NAMA = 100
+MAX_EMAIL = 150
+MAX_PASSWORD = 128
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_RE = re.compile(r"^\+?[0-9]{8,15}$")
+
+
+def _json_body():
+    """Body JSON sebagai dict; bentuk lain dianggap kosong."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _text(data, key):
+    """Nilai teks yang sudah di-trim; selain string dianggap kosong."""
+    value = data.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def validate_registration(nama, email, no_telepon, password):
+    """Mengembalikan pesan kesalahan, atau None bila data valid."""
+    if not nama or not email or not password:
+        return "Nama, email, dan password wajib diisi."
+    if len(nama) > MAX_NAMA:
+        return "Nama maksimal {} karakter.".format(MAX_NAMA)
+    if len(email) > MAX_EMAIL or not EMAIL_RE.match(email):
+        return "Format email tidak valid."
+    if no_telepon and not PHONE_RE.match(no_telepon.replace(" ", "")):
+        return "Nomor telepon harus 8-15 digit angka."
+    if len(password) < 8:
+        return "Password minimal 8 karakter."
+    if len(password) > MAX_PASSWORD:
+        return "Password maksimal {} karakter.".format(MAX_PASSWORD)
+    return None
 
 
 # ==========================================
@@ -50,22 +91,17 @@ def register_page():
     message="Terlalu banyak pendaftaran dari perangkat ini. Coba lagi nanti.",
 )
 def register():
-    data = request.get_json(silent=True) or {}
+    data = _json_body()
 
-    nama = data.get("nama", "").strip()
-    email = data.get("email", "").strip().lower()
-    no_telepon = data.get("no_telepon", "").strip() or None
-    password = data.get("password", "")
+    nama = _text(data, "nama")
+    email = _text(data, "email").lower()
+    no_telepon = _text(data, "no_telepon").replace(" ", "") or None
+    password = data.get("password")
+    password = password if isinstance(password, str) else ""
 
-    if not nama or not email or not password:
-        return jsonify({
-            "message": "Nama, email, dan password wajib diisi."
-        }), 400
-
-    if len(password) < 8:
-        return jsonify({
-            "message": "Password minimal 8 karakter."
-        }), 400
+    error = validate_registration(nama, email, no_telepon, password)
+    if error:
+        return jsonify({"message": error}), 400
 
     password_hash = generate_password_hash(password)
 
@@ -96,6 +132,8 @@ def register():
                 "message": "Email sudah terdaftar."
             }), 409
 
+        log.exception("Registrasi gagal")
+
         return jsonify({
             "message": "Terjadi kesalahan pada server."
         }), 500
@@ -115,10 +153,11 @@ def register():
     message="Terlalu banyak percobaan login untuk akun ini. Tunggu 1 menit lalu coba lagi.",
 )
 def login():
-    data = request.get_json(silent=True) or {}
+    data = _json_body()
 
-    email = data.get("email", "").strip().lower()
-    password = data.get("password", "")
+    email = _text(data, "email").lower()
+    password = data.get("password")
+    password = password if isinstance(password, str) else ""
 
     if not email or not password:
         return jsonify({

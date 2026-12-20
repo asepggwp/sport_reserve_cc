@@ -82,9 +82,45 @@ def _forbidden(error):
     )
 
 
+def _not_found(error):
+    if _wants_json():
+        return jsonify({
+            "success": False, "message": "Halaman tidak ditemukan."
+        }), 404
+
+    return render_template(
+        "errors/generic.html",
+        title="Halaman Tidak Ditemukan",
+        message="Alamat yang Anda buka tidak tersedia.",
+    ), 404
+
+
+def _server_error(error):
+    # Detail lengkap (traceback) hanya ke log server; pengguna mendapat
+    # pesan umum tanpa informasi internal.
+    original = getattr(error, "original_exception", None) or error
+    log.error(
+        "Error tak tertangani pada %s %s",
+        request.method, request.path, exc_info=original,
+    )
+
+    message = "Terjadi kesalahan pada server. Silakan coba lagi."
+
+    if _wants_json():
+        return jsonify({"success": False, "message": message}), 500
+
+    return render_template(
+        "errors/generic.html",
+        title="Terjadi Kesalahan",
+        message=message,
+    ), 500
+
+
 def register_error_handlers(app):
     app.register_error_handler(psycopg.errors.LockNotAvailable, _busy_response)
     app.register_error_handler(psycopg.errors.QueryCanceled, _busy_response)
     app.register_error_handler(psycopg.OperationalError, _unavailable_response)
     app.register_error_handler(PoolTimeout, _unavailable_response)
     app.register_error_handler(403, _forbidden)
+    app.register_error_handler(404, _not_found)
+    app.register_error_handler(500, _server_error)

@@ -1,11 +1,24 @@
+import logging
+
 from flask import Flask, render_template
 from app.config import Config
 from app.errors import register_error_handlers
+from app.security import register_security
+
+
+def _configure_logging():
+    # Log ke stdout/stderr agar terbaca di Runtime Logs Vercel.
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    )
 
 
 def create_app():
+    _configure_logging()
     app = Flask(__name__)
     app.config.from_object(Config)
+    register_security(app)
 
     # Register Blueprint
     from app.routes.auth import auth_bp
@@ -43,7 +56,6 @@ def create_app():
     register_error_handlers(app)
 
     # Landing Page
-        # Landing Page
     @app.route("/")
     def home():
         from app.home_data import get_home_data

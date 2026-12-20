@@ -72,7 +72,8 @@ def by_user():
 
 
 def by_ip_and_email():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
     email = str(data.get("email", "")).strip().lower()
     return "%s|%s" % (by_ip(), email)
 

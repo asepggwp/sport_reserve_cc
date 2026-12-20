@@ -10,7 +10,12 @@ class Config:
     if not SECRET_KEY:
         raise ValueError("SECRET_KEY tidak ditemukan di file .env")
 
-    DEBUG = os.getenv("FLASK_DEBUG", "True").lower() == "true"
+    # Aman secara default: debug hanya aktif bila FLASK_DEBUG=true secara
+    # eksplisit, dan tidak pernah aktif di Vercel (variabel VERCEL=1).
+    DEBUG = (
+        os.getenv("FLASK_DEBUG", "false").lower() == "true"
+        and not os.getenv("VERCEL")
+    )
 
     DATABASE_URL = os.getenv("DATABASE_URL")
     DATABASE_URL_DIRECT = os.getenv("DATABASE_URL_DIRECT")
