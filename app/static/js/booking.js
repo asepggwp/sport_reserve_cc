@@ -1028,6 +1028,9 @@ document.addEventListener("DOMContentLoaded", function () {
     submitPayment.disabled = false;
   });
 
+  window.getReservationId = function () { return reservationId; };
+  window.showPaymentMessage = showPaymentMessage;
+
   submitPayment.addEventListener("click", async function () {
     const file = paymentProof.files[0];
 
