@@ -165,10 +165,10 @@ def create_token(reservation_id):
 @midtrans_bp.route("/notification", methods=["POST"])
 def notification():
     """Webhook Midtrans. Tanpa login: keamanan lewat signature_key."""
-    server_key, _client_key, _prod = _config()
+    sig_key = current_app.config.get("MIDTRANS_SIGNATURE_KEY")
     data = request.get_json(silent=True) or {}
 
-    if not server_key or not _signature_valid(data, server_key):
+    if not sig_key or not _signature_valid(data, sig_key):
         current_app.logger.warning(
             "Notifikasi Midtrans ditolak: signature tidak valid."
         )

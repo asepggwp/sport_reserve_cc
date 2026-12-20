@@ -93,6 +93,7 @@ class Config:
 
     # Midtrans (Snap). Kunci hanya dari environment variable.
     MIDTRANS_SERVER_KEY = os.getenv("MIDTRANS_SERVER_KEY")
+    MIDTRANS_SIGNATURE_KEY = os.getenv("MIDTRANS_SIGNATURE_KEY")
     MIDTRANS_CLIENT_KEY = os.getenv("MIDTRANS_CLIENT_KEY")
     MIDTRANS_IS_PRODUCTION = (
         os.getenv("MIDTRANS_IS_PRODUCTION", "false").lower() == "true"
