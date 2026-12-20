@@ -50,6 +50,52 @@ tidak berlaku untuk deployment yang sudah berjalan.
 3. Setelah deploy: `GET /health` mengembalikan `{"status":"ok","database":"ok","storage":"ok"}`.
 4. Coba satu alur: login, buat reservasi, lalu bayar (Sandbox).
 
+## 2a. Kebijakan file env dan rahasia
+
+### File mana yang boleh di-push?
+
+| File | Di-push ke Git? | Keterangan |
+|---|---|---|
+| `.env.example` | **Ya** | Template: hanya nama variabel dan nilai contoh palsu |
+| `.env` | **Tidak** | Rahasia lokal (database, storage, Midtrans, `SECRET_KEY`) |
+| `.env.local` | **Tidak** | Hasil `vercel env pull`: berisi nilai produksi dan `VERCEL_OIDC_TOKEN` |
+| `.env.cadangan`, `.env.*` lainnya | **Tidak** | Salinan cadangan tetap rahasia |
+| `.vercel/` | **Tidak** | ID project/tim Vercel CLI |
+| `*.pem`, `*.key` | **Tidak** | Kunci dan sertifikat |
+
+Semua aturan di atas sudah dipasang di `.gitignore` (`.env*` diabaikan,
+kecuali `!.env.example`). Cek sebelum commit:
+
+```
+git status --short                 # .env* tidak boleh muncul
+git check-ignore -v .env           # harus menunjuk aturan .env* di .gitignore
+git ls-files | grep -i env         # hanya boleh .env.example
+```
+
+Di komputer sendiri, batasi izin file rahasia: `chmod 600 .env .env.*`
+(kecuali `.env.example`).
+
+### Variabel mana yang rahasia?
+
+| Variabel | Rahasia? | Tempat nilai asli |
+|---|---|---|
+| `SECRET_KEY` | Ya | `.env` lokal, Vercel Environment Variables |
+| `DATABASE_URL`, `DATABASE_URL_DIRECT`, `TEST_DATABASE_URL` | Ya (berisi password) | `.env` lokal, Vercel (hanya `DATABASE_URL`) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Ya | `.env` lokal, Vercel |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY` | Ya | `.env` lokal, Vercel |
+| `MIDTRANS_CLIENT_KEY` | Tidak terlalu (dipakai di browser), tetap jangan di-commit | `.env` lokal, Vercel |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `S3_BUCKET` | Tidak | Boleh contoh di `.env.example` |
+| `FLASK_DEBUG`, `MIDTRANS_IS_PRODUCTION`, `DB_*`, `MAX_ACTIVE_HOLDS`, `S3_*` | Tidak | Pengaturan, boleh contoh di `.env.example` |
+| `VERCEL`, `VERCEL_OIDC_TOKEN` | — / Ya | Diisi otomatis oleh Vercel, jangan ditulis manual |
+
+Aturan dokumentasi: screenshot yang menampilkan env (file `.env`, dashboard
+Vercel, Neon) **wajib memburamkan kolom nilai**; nama variabel boleh terlihat.
+
+Riwayat Git sudah dipindai (20 Desember 2026) untuk pola password Neon,
+server key Midtrans, access key AWS, private key, dan URL database
+berpassword: **tidak ada temuan**. Bila suatu saat rahasia ter-commit, lakukan
+langkah di bagian 4c (rotasi dulu, lalu bersihkan riwayat).
+
 ## 3. Log dan pemantauan
 
 | Sumber | Isi | Cara membuka |

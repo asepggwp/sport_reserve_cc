@@ -1,21 +1,30 @@
-# Virtual Environment
+# ==========================================================
+# Rahasia: JANGAN pernah di-commit (lihat docs/OPERASIONAL.md)
+# ==========================================================
+# Semua file env lokal (.env, .env.local, .env.cadangan, ...)
+.env*
+# ...kecuali template tanpa nilai rahasia
+!.env.example
+# Konfigurasi project Vercel CLI (berisi ID project/tim)
+.vercel/
+# Kunci dan sertifikat
+*.pem
+*.key
+
+# ==========================================================
+# Lingkungan dan cache Python
+# ==========================================================
 venv/
 .venv/
-
-# Environment Variables
-.env
-
-# Python Cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
-# IDE
+# ==========================================================
+# Editor dan sistem operasi
+# ==========================================================
 .vscode/
 .idea/
-
-# Operating System
 .DS_Store
 Thumbs.db
-.vercel
-.env*
-!.env.example
+*.log
