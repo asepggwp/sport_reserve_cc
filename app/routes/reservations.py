@@ -38,7 +38,9 @@ reservations_bp = Blueprint(
     "reservations", __name__, url_prefix="/reservations"
 )
 
-HOLD_MINUTES = 2
+# Masa bayar setelah metode dipilih. Juga menjadi expiry Snap Midtrans:
+# terlalu pendek (mis. 2 menit) membuat QR/VA hangus sebelum dibayar.
+HOLD_MINUTES = 10
 CONFIRM_WINDOW_HOURS = 2
 # Kunci slot saat diklik di halaman booking, sebelum masuk pembayaran.
 SELECTION_HOLD_MINUTES = 10
@@ -703,10 +705,17 @@ def confirm_reservation():
                         # Kunci pilihan dari klik slot: baru sekarang dibuatkan
                         # pembayaran dengan metode yang dipilih di konfirmasi,
                         # dan masa tahan pembayaran dimulai ulang dari sini.
-                        method = cur.execute(
-                            SQL_CONFIRM_METHOD, (channel_input,)
-                        )
-                        method = cur.fetchone()
+                        midtrans_ch = channel_input.upper()
+                        if midtrans_ch in MIDTRANS_CHANNELS:
+                            method = {
+                                "id_pengaturan": None,
+                                "nama_ewallet": midtrans_ch,
+                                "nama_pemilik": MIDTRANS_CHANNELS[midtrans_ch],
+                                "nomor_akun": None,
+                            }
+                        else:
+                            cur.execute(SQL_CONFIRM_METHOD, (channel_input,))
+                            method = cur.fetchone()
 
                         if method is None:
                             return jsonify({
