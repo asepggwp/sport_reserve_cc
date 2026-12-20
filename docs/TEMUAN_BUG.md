@@ -601,6 +601,14 @@ Sumber rinci: bagian S-1 sampai S-11. Tingkat: P0 mendesak, P1 tinggi, P2 sedang
 | Kunci Midtrans: SERVER_KEY dan SIGNATURE_KEY | Belum dikonfirmasi apakah dua nilai itu dipisah di Vercel | Bila berbeda, webhook asli ditolak (aman, tetapi konfirmasi hanya lewat polling status) | Nilai bertanda Sensitive sehingga tidak bisa dibandingkan dari dashboard; Asep pastikan isi keduanya sama, dan `MIDTRANS_IS_PRODUCTION` bernilai `false` (Sandbox) untuk demo |
 | Jam tutup maksimal 23:59 | Batas desain kolom `time` | Tidak bisa jadwal melewati tengah malam | Pecah dua jadwal bila diperlukan |
 
+### Uji negatif ulang di URL publik, sesudah merge (20 Desember 2026)
+
+- URL: `https://sportreserve-taupe.vercel.app`, kode dari PR #10 (merge `049c098`), akun uji fiktif `uji-neg-*`, skrip `uji_negatif_publik.py`.
+- Percobaan pertama (sebelum fork diperbarui, deploy masih kode lama): 43 uji, 37 lulus, 6 temuan (V8, V9, V11, S1, S2, S4), persis temuan yang sudah diperbaiki. Penyebab: Vercel men-deploy dari fork, dan fork belum diperbarui.
+- Setelah fork diperbarui (Asep) dan deploy Ready: **43 uji, 43 lulus, 0 temuan** (`D9-URL-publik-sesudah-merge-matriks-uji-negatif-1.png`, `...-2-43-dari-43.png`).
+- Pembersihan production: seluruh akun, reservasi, dan pembayaran uji dihapus (users 7, lapangan 3 kembali seperti semula; satu reservasi tambahan milik pelanggan sungguhan bukan dari uji).
+- Indeks T-10 sudah aktif di production sebelum uji ini.
+
 ## Changelog perbaikan (E5)
 
 Branch `fix/praktik8-audit-edo`, satu bug satu commit (kecuali T-05/T-11/T-12 yang satu pola di berkas yang sama). Semua lulus `pytest -m "not concurrency"` (162 tes).
