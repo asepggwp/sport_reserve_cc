@@ -38,7 +38,9 @@ reservations_bp = Blueprint(
     "reservations", __name__, url_prefix="/reservations"
 )
 
-HOLD_MINUTES = 2
+# Masa bayar setelah metode dipilih. Juga menjadi expiry Snap Midtrans:
+# terlalu pendek (mis. 2 menit) membuat QR/VA hangus sebelum dibayar.
+HOLD_MINUTES = 10
 CONFIRM_WINDOW_HOURS = 2
 # Kunci slot saat diklik di halaman booking, sebelum masuk pembayaran.
 SELECTION_HOLD_MINUTES = 10
