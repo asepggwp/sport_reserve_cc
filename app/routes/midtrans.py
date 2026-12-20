@@ -21,6 +21,7 @@ from flask import Blueprint, current_app, jsonify, request, session
 from psycopg.types.json import Json
 
 from app.database import get_db_connection
+from app.rate_limit import by_user, rate_limit
 from app.utils import json_body, login_required
 
 midtrans_bp = Blueprint("midtrans", __name__, url_prefix="/midtrans")
@@ -97,6 +98,10 @@ def _signature_valid(data, server_key):
 
 
 @midtrans_bp.route("/token/<int:reservation_id>", methods=["POST"])
+@rate_limit(
+    "midtrans-token", limit=10, window=300, key=by_user,
+    message="Terlalu banyak permintaan pembayaran. Tunggu sebentar lalu coba lagi.",
+)
 @login_required
 def create_token(reservation_id):
     server_key, client_key, is_production = _config()
@@ -213,6 +218,11 @@ def create_token(reservation_id):
 
 
 @midtrans_bp.route("/status/<int:reservation_id>", methods=["GET"])
+# Halaman detail menanyakan status tiap 4 detik (15 per menit per tab).
+@rate_limit(
+    "midtrans-status", limit=40, window=60, key=by_user,
+    message="Terlalu sering memeriksa status. Tunggu sebentar.",
+)
 @login_required
 def payment_status(reservation_id):
     """Status terkini untuk polling halaman detail sambil menunggu webhook."""
