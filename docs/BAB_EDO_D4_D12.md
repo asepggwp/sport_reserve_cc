@@ -1,0 +1,180 @@
+# Draf bab laporan bagian Edo: D4, D6, D7, D9, D12
+
+Draf siap salin ke dokumen Word. Bukti = nama berkas di folder "SQL EDO" (Drive).
+Tidak ada password, DATABASE_URL, atau kunci pada teks. Tanggal uji: 20 Desember 2026.
+Bagian bertanda **(isi)** belum diuji dan tidak boleh ditulis "Lulus" (Materi 14 hlm. 20).
+
+---
+
+## D4. Rancangan database
+
+**Gambaran.** Database PostgreSQL di Neon memuat 15 tabel dan 16 relasi kunci asing:
+pengguna (`users`), lapangan beserta jam operasional, tarif, foto, dan fasilitas,
+pemesanan (`reservasi`, `detail_pertandingan`, `reservasi_log`), pembayaran
+(`pembayaran`, `pembayaran_log`, `pengaturan_pembayaran`), serta pendukung
+(`notifikasi`, `log_aktivitas`). Gambar ERD dibuat otomatis dari skema aktual, bukan digambar
+tangan, sehingga selalu sama dengan database.
+
+**ERD final.** `ERD_SportReserve.svg` (layar: `E6-ERD-final-layar.png`).
+
+**Relasi utama.**
+
+| Dari (banyak) | Ke (satu) | Arti |
+|---|---|---|
+| `reservasi.id_user` | `users` | Satu pengguna punya banyak reservasi |
+| `reservasi.id_lapangan` | `lapangan` | Satu lapangan punya banyak reservasi |
+| `pembayaran.id_reservasi` | `reservasi` | Pembayaran milik satu reservasi |
+| `pembayaran_log.id_pembayaran` | `pembayaran` | Kejadian webhook per pembayaran |
+| `jam_operasional`, `tarif_lapangan`, `lapangan_foto` | `lapangan` | Data turunan; ikut terhapus bila lapangan dihapus |
+
+Data keuangan dan riwayat (reservasi, pembayaran, log) tidak ikut terhapus otomatis;
+penghapusan induknya ditolak database.
+
+**Aturan anti-bentrok.** Constraint `reservasi_no_schedule_overlap` (`EXCLUDE USING gist`)
+melarang dua reservasi aktif (`ditahan`, `menunggu`, `dikonfirmasi`) tumpang tindih pada
+lapangan yang sama. Aturan ini dijaga oleh database, bukan hanya aplikasi, sehingga dua
+pengguna yang menekan tombol bersamaan tidak mungkin sama-sama berhasil. Jadwal yang
+dibatalkan atau kedaluwarsa langsung bisa dipesan lagi. Bukti: `E1-E4-bentrok-pesan-ramah-dan-masa-tahan.png`.
+
+**Status yang diizinkan (dijaga `CHECK`).**
+
+| Objek | Nilai |
+|---|---|
+| Reservasi | `ditahan`, `menunggu`, `dikonfirmasi`, `dibatalkan`, `kedaluwarsa`, `selesai` |
+| Pembayaran | `menunggu`, `berhasil`, `gagal`, `kedaluwarsa` |
+| Peran pengguna | `admin`, `front_office`, `customer` |
+
+**Aturan integritas lain.** Satu pembayaran aktif per reservasi (indeks unik parsial);
+`kode_transaksi` unik; `event_reference` unik pada `pembayaran_log` sehingga kejadian Midtrans
+yang sama tidak diproses dua kali; `hold_expires_at` wajib terisi hanya saat status `ditahan`;
+jam mulai harus sebelum jam selesai; durasi dan total harga harus positif.
+
+**Indeks.** Indeks pada kunci asing log ditambahkan (temuan T-10): query riwayat log turun
+dari 91 ms menjadi 8 ms pada 394 ribu baris uji (`T-10-sesudah-indeks-query-lebih-cepat.png`),
+dan sudah aktif di production (`T-10-production-1-cabang-production-query.png`,
+`T-10-production-2-hasil-dua-indeks.png`).
+
+Rujukan rinci: `docs/erd/ERD_PENJELASAN.md`.
+
+---
+
+## D6. Fitur dan alur (bagian Edo: pesan, tahan, batal, konsistensi data)
+
+*Bagian pembayaran Midtrans dan laporan keuangan diisi Asep.*
+
+**Alur pemesanan.**
+
+1. Pelanggan memilih lapangan, tanggal, dan jam. Sistem memeriksa jam operasional dan
+   ketersediaan, lalu menahan jadwal selama **10 menit** (status `ditahan`) dan membuat kode
+   transaksi `RSV-YYYYMMDD-XXXXXX`.
+2. Pelanggan membayar (QRIS manual atau Midtrans). Status berubah menjadi `menunggu`
+   (menunggu verifikasi) lalu `dikonfirmasi`.
+3. Bila 10 menit habis tanpa pembayaran, status menjadi `kedaluwarsa` dan jadwal dilepas.
+4. Pelanggan dapat membatalkan reservasi yang masih `ditahan` atau `menunggu`; status
+   menjadi `dibatalkan` dan jadwal bisa dipesan lagi.
+
+**Batas pemesanan.** Maksimal 2 tahan aktif per pengguna; jadwal yang sudah lewat (WIB)
+ditolak; di luar jam operasional ditolak dengan pesan 409.
+
+**Bukti konsistensi aplikasi dan database** (pasangan tangkapan layar aplikasi dan hasil SELECT):
+
+| Tahap | Aplikasi | SELECT | Berkas |
+|---|---|---|---|
+| Setelah memesan | Ditahan, Menunggu | `ditahan`, `menunggu` | `E2-1-setelah-pesan-aplikasi.png`, `E2-1-setelah-pesan-select.png` |
+| Setelah refresh | Data sama, hitung mundur berlanjut | tidak berubah | `E2-2-setelah-refresh-aplikasi.png`, `E2-2-setelah-refresh-select.png` |
+| Setelah pembatalan | Dibatalkan | `dibatalkan`, `gagal` | `E2-3-setelah-batal-aplikasi.png`, `E2-3-setelah-batal-select.png` |
+| Hold habis | Kedaluwarsa | `kedaluwarsa` | `E4-bonus-daftar-reservasi-hold-habis-kedaluwarsa.png` |
+
+---
+
+## D7. Keamanan (bagian Edo: audit, uji negatif, temuan dan perbaikan)
+
+*Variabel lingkungan dan penjelasan webhook ber-signature dari sisi operasional diisi Asep;
+temuan Midtrans ada di S-9.*
+
+**Ringkasan audit.** Tabel lengkap 12 area ada di `docs/TEMUAN_BUG.md` bagian E3.
+
+| Area | Hasil |
+|---|---|
+| Rahasia di repo dan riwayat Git (33 commit, semua branch) | Tidak ada rahasia asli; `.env` tidak pernah masuk Git |
+| Query SQL | Semua berparameter; tidak ada celah injeksi |
+| Hak akses halaman dan API | 49 pasangan route diuji tanpa login, tidak ada halaman terlindung yang terbuka; peran dijaga dan diuji (36 tes peran) |
+| Webhook Midtrans | Signature palsu ditolak 403; nominal harus cocok; kejadian ganda diproses sekali |
+| Validasi input | Perbaikan T-04, T-05, T-06, T-11, T-12 (500 menjadi 400) |
+| Sesi akun nonaktif | Perbaikan T-01 |
+
+**Temuan dan perbaikan (14 temuan).**
+
+| ID | Temuan | Tingkat | Status |
+|---|---|---|---|
+| T-01 | Akun nonaktif masih bisa memakai sesi lama | P1 | Diperbaiki, terbukti |
+| T-02 | Mode debug menyala secara bawaan | P1 | Diperbaiki (Asep) |
+| T-03 | Berkas deploy tidak ada di repo | P2 | Diperbaiki (Asep) |
+| T-04 | Email tak valid diterima saat daftar | P1 | Diperbaiki (Asep) |
+| T-05, T-11, T-12 | Isian salah tipe atau panjang menghasilkan 500 | P1/P2 | Diperbaiki, terbukti |
+| T-06 | Nama terlalu panjang menghasilkan 500 | P2 | Diperbaiki (Asep) |
+| T-07 | Cek jadwal lewat memakai jam server, bukan WIB | P1 | Diperbaiki, terbukti |
+| T-08 | Endpoint Midtrans tanpa pembatas laju | P2 | Diperbaiki, terbukti |
+| T-09 | Pembayaran terlambat tidak terlihat admin | P2 | Diperbaiki, terbukti |
+| T-10 | Log tanpa indeks | P2 | Diterapkan di production |
+| T-13 | Pop-up notifikasi muncul berulang | P2 | Diperbaiki |
+| T-14 | Label pembayaran "Ditolak" menyesatkan | P2 | Diperbaiki |
+
+**Uji negatif di URL publik setelah merge (20 Des 2026).** 43 uji (peran, kepemilikan, asal
+request, validasi, form admin): **43 lulus, 0 temuan**
+(`D9-URL-publik-sesudah-merge-matriks-uji-negatif-1.png`, `...-2-43-dari-43.png`).
+Percobaan pertama, sebelum deploy diperbarui, menemukan 6 temuan lama; itu bukti uji
+benar-benar mendeteksi kode lama.
+
+**Batas pengecekan.** Berbasis pola teks dan uji otomatis; alur pembayaran Sandbox sungguhan
+dan unggah ke storage tidak termasuk (lihat D12).
+
+---
+
+## D9. Pengujian (bagian Edo)
+
+**Tes otomatis.** `python -m pytest -q -m "not concurrency"`: **202 lulus** pada branch
+yang digabung ke `main` (20 Des 2026). Tes pengaman ditambahkan untuk T-01, T-07, T-08,
+T-11/T-12, dan T-14. Tes konkurensi (dua pengguna serentak) dijalankan terpisah pada
+database uji, bukan production.
+
+**Matriks uji** (format T01 sampai T10; kolom hasil hanya terisi bila sudah diuji):
+
+| ID | Skenario | Hasil aktual | Status | Bukti |
+|---|---|---|---|---|
+| T01 | Jadwal valid dan kosong | Reservasi dibuat, kode `RSV-20261221-627369` diterima, status ditahan | Lulus (uji lokal ke database uji) | `E2-1-setelah-pesan-aplikasi.png` |
+| T02 | Jadwal bentrok | Satu berhasil, satu ditolak dengan pesan "Jadwal sudah dipesan"; tanpa data ganda | Lulus (uji lokal) | `E1-E4-bentrok-pesan-ramah-dan-masa-tahan.png` |
+| T03 | Data wajib kosong | Isi kosong, tanpa metode, durasi tidak valid: HTTP 400 | Lulus (URL publik) | `D9-URL-publik-...-1.png` (V1 sampai V7) |
+| T04 | Pembatalan | Status `dibatalkan`, tampilan sama dengan database. Pemesanan ulang jadwal yang sama **(isi)** | Sebagian | `E2-3-setelah-batal-aplikasi.png`, `E2-3-setelah-batal-select.png` |
+| T05 | Kode transaksi salah | **(isi)** | Belum diuji | - |
+| T06 | Webhook signature palsu | HTTP 403 "Signature tidak valid"; diuji lokal, ulangi di URL publik **(isi)** | Lulus (lokal) | S-9 di `TEMUAN_BUG.md` |
+| T07 | Pembayaran otomatis berhasil (Sandbox) | **(isi)** (bagian Asep) | Belum diuji | - |
+| T08 | Webhook kejadian sama dua kali | Dijaga `UNIQUE (event_reference)`; uji kirim ulang **(isi)** | Sebagian | S-9, S-10 |
+| T09 | Akses lintas peran | Pelanggan dan staf ditolak 403; pelanggan B tidak bisa melihat atau membatalkan reservasi A (404); kontrol sah 200 | Lulus (URL publik) | `D9-URL-publik-...-1.png`, `...-2-43-dari-43.png` |
+| T10 | Laporan keuangan cocok dengan database | **(isi)** (bagian Asep) | Belum diuji | - |
+
+**Uji negatif tambahan (di luar T01 sampai T10).** Origin atau Referer asing ditolak 403;
+durasi `NaN`, `Infinity`, atau id lapangan berupa teks ditolak 400; reservasi di luar jam
+operasional ditolak 409; pembuatan akun staf dengan email tak valid atau nama 150 huruf ditolak 400.
+
+**Uji kinerja ringan.** Query sinkron riwayat pembayaran: 91 ms menjadi 8 ms setelah indeks
+T-10 (rencana eksekusi memakai indeks, bukan pindai penuh).
+
+**Bukti SQL.** Query SELECT hanya-baca pada E2; tidak berisi rahasia.
+
+---
+
+## D12. Keterbatasan dan fitur tidak terealisasi (bagian Edo; Asep melengkapi)
+
+| Fitur atau hal | Alasan | Dampak | Saran |
+|---|---|---|---|
+| Pembatas laju terpusat | Memori per instance; Vercel serverless tidak berbagi memori | Batas bisa terlewati bila beban dibagi ke banyak instance | Penyimpanan bersama (mis. Redis) |
+| Refund otomatis | Di luar cakupan; hanya dicatat di log aktivitas (T-09) | Pembayaran terlambat diurus admin manual | Integrasi refund Midtrans |
+| Penjadwal latar untuk hold | Hold dilepas saat ada permintaan, bukan oleh job terjadwal | Status `kedaluwarsa` baru tampil setelah akses berikutnya | Vercel Cron |
+| Uji unggah foto dan bukti ke storage | Storage dipakai bersama tim, tidak diuji agar data tim tidak terganggu | Jalur unggah tidak tercakup uji otomatis | Uji di bucket terpisah |
+| Pembayaran Sandbox | Mode Sandbox, bukan transaksi uang nyata | Tidak ada uang sungguhan yang bergerak | Ganti ke mode produksi setelah verifikasi akun |
+| Jam tutup maksimal 23:59 | Batas desain tipe `time` | Jadwal tidak bisa melewati tengah malam | Pecah menjadi dua jadwal |
+| Batas paket gratis | Vercel Hobby: rollback terbatas; Neon: kuota gratis | Pemulihan dan skala terbatas | Naik paket bila dipakai sungguhan |
+| Kesamaan kunci Midtrans dan mode produksi | Nilai bertanda Sensitive, tidak bisa diperiksa dari dashboard | Bila kunci berbeda, webhook asli ditolak (aman, konfirmasi hanya lewat polling) | Asep pastikan nilainya sama dan `MIDTRANS_IS_PRODUCTION=false` |
+
+Rujukan: `docs/TEMUAN_BUG.md` bagian E7.
