@@ -2,6 +2,7 @@ import psycopg
 from flask import Blueprint, jsonify, render_template, request, session
 from werkzeug.security import generate_password_hash
 
+from app.activity_log import catat_aktivitas
 from app.database import get_db_connection
 from app.utils import roles_required, roles_required_page
 
@@ -66,6 +67,9 @@ def create_staff():
                     (nama, email, generate_password_hash(password), role),
                 )
                 new_id = cur.fetchone()["id_user"]
+                catat_aktivitas(
+                    "buat_akun_staf", "akun", new_id, {"role": role}, cur=cur
+                )
     except psycopg.errors.UniqueViolation:
         return jsonify({"message": "Email sudah terdaftar."}), 409
 
@@ -97,6 +101,12 @@ def set_status(user_id):
                 (status, user_id),
             )
             found = cur.fetchone()
+
+            if found is not None:
+                catat_aktivitas(
+                    "ubah_status_akun", "akun", user_id,
+                    {"status": status}, cur=cur
+                )
 
     if found is None:
         return jsonify({"message": "Akun staf tidak ditemukan."}), 404

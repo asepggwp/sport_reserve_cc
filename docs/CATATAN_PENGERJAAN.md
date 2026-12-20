@@ -164,3 +164,33 @@ Setiap anggota yang menyelesaikan pekerjaan perlu mencatat:
 - Kendala yang belum selesai.
 
 Dengan demikian, anggota lain dapat melanjutkan pekerjaan tanpa mengulang proses sebelumnya.
+
+### 6 Desember 2026: Edo (nomor 3, 4, dan 5 dari dosen)
+
+Branch: `feat/log-aktivitas-uji-lonjakan` (belum di-push).
+
+**Log aktivitas di admin (nomor 3)**
+
+- Berkas baru: `database/log_aktivitas.sql`, `app/activity_log.py`, `app/routes/admin_logs.py`, `app/templates/admin/logs.html`, `tests/test_activity_log.py`.
+- Berkas diubah: `app/__init__.py` (daftarkan blueprint), `app/static/css/style.css`, `app/templates/admin/layout.html` (menu Log Aktivitas), `app/routes/admin.py`, `app/routes/admin_staff.py`, `app/routes/admin_fields.py` (pemanggilan `catat_aktivitas()`).
+- Halaman `/admin/logs` hanya untuk manager (peran `admin`), dengan filter tanggal (WIB), pengguna, dan aksi, serta paginasi 25 baris.
+- Aksi yang dicatat: verifikasi dan tolak pembayaran, buat dan ubah status akun staf, buat, ubah, dan ubah status lapangan. Pencatatan berada di transaksi yang sama dengan aksinya.
+- Tabel `log_aktivitas` baru dicoba di branch Neon `dev-edo`. **Belum ada di production.** Sebelum fitur ini jalan di production, jalankan `database/log_aktivitas.sql` setelah tim setuju.
+- Pengujian: 105 tes lulus (`pytest -m "not concurrency"`). Buat, ubah, dan ubah status lapangan serta buat dan ubah status akun staf diuji lewat aplikasi di `dev-edo` dan muncul di halaman log. Jalur verifikasi dan tolak pembayaran belum diuji manual.
+
+**Uji lonjakan RPS (nomor 4)**
+
+- Folder baru `loadtest/` (skrip, README, hasil). Hanya pustaka standar Python, `requirements.txt` tidak berubah. Dijalankan lokal ke `dev-edo`, tidak ke production.
+- Hasil ringkas (server Flask bawaan dan alat uji di satu laptop, 3 putaran): beranda dan daftar lapangan mendatar di sekitar 20 RPS pada pool koneksi 5 (p95 sekitar 3,3 detik pada 50 pengguna) dan sekitar 80 RPS pada pool 20 (p95 sekitar 1,2 detik). Login dari satu IP dengan rate limiter hidup: 20 dari 180 percobaan lolos. 30 pengguna memesan jadwal yang sama: tiap putaran 1 berhasil dan 29 ditolak, tanpa pesanan ganda. Angka lengkap ada di `loadtest/README.md`.
+- Temuan: pool koneksi 5 jadi penghambat, dan rate limiter ada di memori satu proses dan menghitung per IP.
+
+**Solusi arsitektur (nomor 5)**
+
+- `docs/ARSITEKTUR_LONJAKAN.md`: solusi bertahap, tarif Neon dan Vercel (dibaca dari situs resmi pada 6 Desember 2026), dan usulan isi slide. Harga perlu dicek ulang sebelum presentasi.
+
+**Kendala dan hal yang perlu diputuskan tim**
+
+- Tabel `log_aktivitas` perlu dibuat di production, dan migrasi `database/migration_peran_front_office.sql` dari Asep perlu dijalankan di Neon.
+- Satu tes lama, `test_real_pool_closed_port_fails_within_budget`, kadang gagal di suite penuh dan lulus kalau dijalankan sendiri. Bukan akibat perubahan ini.
+- Ketidakpastian pada dokumen arsitektur (batas autoscaling Neon, tarif invokasi Vercel Pro, batas concurrency Vercel) dicatat di bagian 6 dokumen itu.
+- Data uji di `dev-edo`: baris contoh di `log_aktivitas` dan akun `loadtest-01` sampai `loadtest-30`. Hapus lewat `loadtest/siapkan_akun.py hapus` bila tidak diperlukan lagi.

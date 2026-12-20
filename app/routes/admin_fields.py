@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify, render_template, request, url_for, abort
 
+from app.activity_log import catat_aktivitas
 from app.database import get_db_connection
 from app.utils import admin_required, admin_required_page
 
@@ -352,6 +353,9 @@ def create_field():
         with conn.cursor() as cur:
             cur.execute(SQL_INSERT_FIELD, (name, description, size))
             field_id = cur.fetchone()["id_lapangan"]
+            catat_aktivitas(
+                "buat_lapangan", "lapangan", field_id, {"nama": name}, cur=cur
+            )
 
     return _ok(
         "Lapangan dibuat. Lengkapi jam operasional dan tarif, lalu aktifkan.",
@@ -377,6 +381,10 @@ def update_field(field_id):
 
             if cur.fetchone() is None:
                 return _error("Lapangan tidak ditemukan.", 404)
+
+            catat_aktivitas(
+                "ubah_lapangan", "lapangan", field_id, {"nama": name}, cur=cur
+            )
 
     return _ok("Data lapangan disimpan.")
 
@@ -415,6 +423,10 @@ def set_status(field_id):
                     )
 
             cur.execute(SQL_SET_FIELD_STATUS, (status, field_id))
+            catat_aktivitas(
+                "ubah_status_lapangan", "lapangan", field_id,
+                {"status": status}, cur=cur
+            )
 
             remaining = 0
 

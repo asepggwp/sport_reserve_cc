@@ -1,0 +1,116 @@
+{% extends "admin/layout.html" %}
+{% set active_menu = "logs" %}
+
+{% block title %}Log Aktivitas - Admin SportReserve{% endblock %}
+
+{% block content %}
+<section class="admin-section">
+  <div class="container">
+    <div class="booking-header">
+      <span class="section-label">ADMIN</span>
+      <h1>Log Aktivitas</h1>
+      <p>Riwayat aksi pengguna: siapa melakukan apa, dan kapan.</p>
+    </div>
+
+    <form method="get" class="log-filter" action="{{ url_for('admin_logs.log_list') }}">
+      <label>
+        Dari tanggal
+        <input type="date" name="dari" value="{{ filters.dari }}" />
+      </label>
+      <label>
+        Sampai tanggal
+        <input type="date" name="sampai" value="{{ filters.sampai }}" />
+      </label>
+      <label>
+        Pengguna
+        <select name="user">
+          <option value="">Semua</option>
+          {% for item in users %}
+          <option value="{{ item.id_user }}"{% if filters.user == item.id_user %} selected{% endif %}>
+            {{ item.nama }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Aksi
+        <select name="aksi">
+          <option value="">Semua</option>
+          {% for item in actions %}
+          <option value="{{ item }}"{% if filters.aksi == item %} selected{% endif %}>
+            {{ item }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="log-filter-actions">
+        <button type="submit" class="btn-primary admin-btn-small">Terapkan</button>
+        <a href="{{ url_for('admin_logs.log_list') }}" class="btn-secondary admin-btn-small">Reset</a>
+      </div>
+    </form>
+
+    <p class="admin-note">{{ total }} catatan ditemukan.</p>
+
+    {% if logs %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Waktu (WIB)</th>
+            <th>Pengguna</th>
+            <th>Aksi</th>
+            <th>Objek</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in logs %}
+          <tr>
+            <td>{{ item.waktu_wib.strftime("%d-%m-%Y %H:%M:%S") }}</td>
+            <td>
+              {{ item.nama_user or "(akun dihapus)" }}<br />
+              <small>{{ item.role or "-" }}</small>
+            </td>
+            <td><strong>{{ item.aksi }}</strong></td>
+            <td>
+              {{ item.entitas or "-" }}
+              {% if item.id_entitas %}<small>#{{ item.id_entitas }}</small>{% endif %}
+            </td>
+            <td>
+              {% if item.detail %}
+              <small>
+                {% for key, value in item.detail.items() %}
+                {{ key }}: {{ value }}{% if not loop.last %}<br />{% endif %}
+                {% endfor %}
+              </small>
+              {% else %}-{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pages > 1 %}
+    <nav class="log-pager">
+      {% if page > 1 %}
+      <a class="btn-secondary admin-btn-small"
+         href="{{ url_for('admin_logs.log_list', page=page - 1, **query) }}">&larr; Sebelumnya</a>
+      {% endif %}
+      <span>Halaman {{ page }} dari {{ pages }}</span>
+      {% if page < pages %}
+      <a class="btn-secondary admin-btn-small"
+         href="{{ url_for('admin_logs.log_list', page=page + 1, **query) }}">Berikutnya &rarr;</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="field-empty">
+      <div class="field-empty-icon">📋</div>
+      <h3>Belum ada log aktivitas</h3>
+      <p>Aksi pengguna akan muncul di sini setelah tercatat.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

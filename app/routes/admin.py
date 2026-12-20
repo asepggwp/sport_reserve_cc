@@ -10,6 +10,7 @@ from psycopg.types.json import Json
 
 from app.database import get_db_connection
 from app.routes.reservations import _decorate, _expire_holds
+from app.activity_log import catat_aktivitas
 from app.utils import admin_required, admin_required_page, roles_required
 
 
@@ -369,6 +370,14 @@ def _review_payment(reservation_id, approve, note=None):
                 new_payment_status,
                 Json({"admin_id": admin_id, "catatan": note})
             ))
+
+            catat_aktivitas(
+                "verifikasi_pembayaran" if approve else "tolak_pembayaran",
+                "reservasi",
+                reservation_id,
+                {"catatan": note} if note else None,
+                cur=cur
+            )
 
     return jsonify({
         "success": True,

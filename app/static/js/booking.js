@@ -855,11 +855,19 @@ document.addEventListener("DOMContentLoaded", function () {
     summaryTotal.textContent = formatRupiah(payment.amount);
 
     // Tampilkan QR metode yang dipilih pada langkah 3.
+    const channelName = String(
+      payment.channel || (payment.method && payment.method.ewallet) || "",
+    ).toUpperCase();
+    const isAuto = channelName.indexOf("MIDTRANS_") === 0;
+    setPaymentMode(isAuto, channelName);
+
     if (window.PaymentMethods && payment.method) {
-      PaymentMethods.renderPayment(
-        document.getElementById("qrisContainer"),
-        payment.method,
-      );
+      if (!isAuto) {
+        PaymentMethods.renderPayment(
+          document.getElementById("qrisContainer"),
+          payment.method,
+        );
+      }
       PaymentMethods.lock();
     }
 
@@ -870,6 +878,25 @@ document.addEventListener("DOMContentLoaded", function () {
   // ==========================================
   // KONFIRMASI RESERVASI KE BACKEND
   // ==========================================
+
+  // Midtrans: tombol bayar saja. Manual: QR + unggah bukti.
+  function setPaymentMode(isAuto, channelName) {
+    const toggle = function (id, show) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? "" : "none";
+    };
+    toggle("midtransBlock", isAuto);
+    toggle("manualPayment", !isAuto);
+    toggle("submitPayment", !isAuto);
+
+    const btn = document.getElementById("payMidtrans");
+    if (btn && isAuto) {
+      btn.textContent =
+        channelName === "MIDTRANS_BCA_VA"
+          ? "Bayar dengan BCA Virtual Account"
+          : "Bayar dengan QRIS";
+    }
+  }
 
   async function confirmReservation() {
     if (reservationCreated || loading) return;
@@ -1027,6 +1054,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     submitPayment.disabled = false;
   });
+
+  window.getReservationId = function () { return reservationId; };
+  window.showPaymentMessage = showPaymentMessage;
 
   submitPayment.addEventListener("click", async function () {
     const file = paymentProof.files[0];

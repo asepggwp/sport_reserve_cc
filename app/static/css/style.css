@@ -4355,3 +4355,48 @@ button.rsv-cancel-wide {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== Admin: log aktivitas ===== */
+.log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 18px 0 8px;
+}
+
+.log-filter label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.log-filter input,
+.log-filter select {
+  min-width: 150px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.log-filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.log-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+}

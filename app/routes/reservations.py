@@ -231,6 +231,13 @@ def check_availability(field_id):
     }), 200
 
 
+# Channel pembayaran otomatis (Midtrans Snap), tidak disimpan di
+# pengaturan_pembayaran. Nilai lain tetap divalidasi ke tabel.
+MIDTRANS_CHANNELS = {
+    "MIDTRANS_QRIS": "QRIS (Midtrans)",
+    "MIDTRANS_BCA_VA": "BCA Virtual Account (Midtrans)",
+}
+
 SQL_CONFIRM_METHOD = """
     SELECT id_pengaturan, nama_ewallet, nama_pemilik, nomor_akun
     FROM pengaturan_pembayaran
@@ -438,8 +445,17 @@ def confirm_reservation():
                         ).format(max_holds)
                     }), 409
 
-                cur.execute(SQL_CONFIRM_METHOD, (channel_input,))
-                method = cur.fetchone()
+                midtrans_ch = channel_input.upper()
+                if midtrans_ch in MIDTRANS_CHANNELS:
+                    method = {
+                        "id_pengaturan": None,
+                        "nama_ewallet": midtrans_ch,
+                        "nama_pemilik": MIDTRANS_CHANNELS[midtrans_ch],
+                        "nomor_akun": None,
+                    }
+                else:
+                    cur.execute(SQL_CONFIRM_METHOD, (channel_input,))
+                    method = cur.fetchone()
 
                 if method is None:
                     return jsonify({

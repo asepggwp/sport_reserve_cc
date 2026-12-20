@@ -57,6 +57,12 @@
         >
           <span class="admin-nav-icon">☺</span> Akun Staf
         </a>
+        <a
+          href="{{ url_for('admin_logs.log_list') }}"
+          class="admin-nav-link{% if active_menu == 'logs' %} active{% endif %}"
+        >
+          <span class="admin-nav-icon">≡</span> Log Aktivitas
+        </a>
       </nav>
 
       <div class="admin-sidebar-foot">
