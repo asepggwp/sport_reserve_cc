@@ -647,6 +647,8 @@ Branch `fix/praktik8-audit-edo`, satu bug satu commit (kecuali T-05/T-11/T-12 ya
 
 T-02, T-03, T-04, T-06 diperbaiki oleh Asep di `main`.
 
+
+**Putaran kedua (21 Desember 2026, sesudah merge PR #12 dan deploy Vercel terbaru):** ditambah 8 uji booking offline kasir (B1 sampai B8: pelanggan ditolak 403, booking sah 201, jadwal ganda 409, nama 5000 huruf 400, telepon 100 digit 400, jam 25:00 400, tanggal kemarin 400, id lapangan teks 400). Hasil: **51 uji, 51 lulus, 0 temuan**. Satu hasil `ERR` sesaat pada O4 di putaran pertama (gangguan koneksi) lulus saat diulang (404 untuk bukan pemilik). Data uji di production dihapus; pengguna 7 dan lapangan 3 kembali ke awal. Bukti: `S-12-hasil-uji-negatif-URL-publik-51-dari-51.txt`.
 ### T-10: penerapan di production (20 Desember 2026)
 
 - Skema `dev-edo` dibandingkan dengan production lewat Neon: diff kosong.
