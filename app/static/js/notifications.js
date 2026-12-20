@@ -7,7 +7,7 @@
   let toastedId = 0;
   let panelOpen = false;
   let closeTimer = null;
-  let bell, badge, panel, list;
+  let bell, badge, panel, list, countEl, backdrop;
 
   function create(tag, className, text) {
     const element = document.createElement(tag);
@@ -39,10 +39,20 @@
 
     panel = create("div", "notif-panel");
     panel.hidden = true;
-    panel.appendChild(create("div", "notif-panel-title", "Notifikasi"));
+
+    const head = create("div", "notif-panel-head");
+    head.appendChild(create("strong", "notif-panel-title", "Notifikasi"));
+    countEl = create("span", "notif-count");
+    countEl.hidden = true;
+    head.appendChild(countEl);
+    panel.appendChild(head);
 
     list = create("div", "notif-list");
     panel.appendChild(list);
+
+    backdrop = create("div", "notif-backdrop");
+    backdrop.hidden = true;
+    backdrop.setAttribute("aria-hidden", "true");
 
     bell.addEventListener("click", togglePanel);
 
@@ -60,6 +70,7 @@
       if (event.key === "Escape" && panelOpen) closePanel();
     });
 
+    document.body.appendChild(backdrop);
     document.body.appendChild(panel);
 
     const slot = document.querySelector("[data-notif-slot]");
@@ -77,6 +88,11 @@
     badge.textContent = count > 9 ? "9+" : String(count);
     badge.hidden = count === 0;
     bell.classList.toggle("has-unread", count > 0);
+
+    if (countEl) {
+      countEl.textContent = count > 9 ? "9+ baru" : count + " baru";
+      countEl.hidden = count === 0;
+    }
   }
 
   function renderList(items) {
@@ -166,10 +182,12 @@
     panelOpen = true;
     clearTimeout(closeTimer);
     panel.hidden = false;
+    backdrop.hidden = false;
     bell.setAttribute("aria-expanded", "true");
 
     requestAnimationFrame(function () {
       panel.classList.add("open");
+      backdrop.classList.add("show");
     });
 
     if (unread > 0) markRead();
@@ -178,11 +196,15 @@
   function closePanel() {
     panelOpen = false;
     panel.classList.remove("open");
+    backdrop.classList.remove("show");
     bell.setAttribute("aria-expanded", "false");
 
     clearTimeout(closeTimer);
     closeTimer = setTimeout(function () {
-      if (!panelOpen) panel.hidden = true;
+      if (!panelOpen) {
+        panel.hidden = true;
+        backdrop.hidden = true;
+      }
     }, 230);
 
     // Tandai item sebagai terbaca di tampilan setelah panel ditutup.

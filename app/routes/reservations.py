@@ -27,7 +27,10 @@ reservations_bp = Blueprint(
     "reservations", __name__, url_prefix="/reservations"
 )
 
-HOLD_MINUTES = 10
+HOLD_MINUTES = 2
+CONFIRM_WINDOW_HOURS = 2
+# Kunci slot saat diklik di halaman booking, sebelum masuk pembayaran.
+SELECTION_HOLD_MINUTES = 10
 
 
 def _parse_date(value):
@@ -50,7 +53,12 @@ def _minutes(value):
 
 def _expire_holds(cur):
     """Kedaluwarsakan hold yang habis, beserta pembayaran 'menunggu'-nya,
-    dan catat ke reservasi_log."""
+    dan catat ke reservasi_log.
+
+    Reservasi yang masih 'menunggu' konfirmasi admin melewati
+    CONFIRM_WINDOW_HOURS sejak dibuat juga ikut kedaluwarsa, supaya tidak
+    menggantung melewati hari.
+    """
     cur.execute("""
         WITH expired AS (
             UPDATE reservasi
@@ -66,6 +74,21 @@ def _expire_holds(cur):
             WHERE status_pembayaran = 'menunggu'
               AND id_reservasi IN (SELECT id_reservasi FROM expired)
             RETURNING id_pembayaran
+        ),
+        unconfirmed AS (
+            UPDATE reservasi
+            SET status_reservasi = 'kedaluwarsa',
+                hold_expires_at = NULL
+            WHERE status_reservasi = 'menunggu'
+              AND dibuat_pada <= NOW() - make_interval(hours => %s)
+            RETURNING id_reservasi
+        ),
+        unconfirmed_payments AS (
+            UPDATE pembayaran
+            SET status_pembayaran = 'kedaluwarsa'
+            WHERE status_pembayaran = 'menunggu'
+              AND id_reservasi IN (SELECT id_reservasi FROM unconfirmed)
+            RETURNING id_pembayaran
         )
         INSERT INTO reservasi_log (
             id_reservasi,
@@ -76,12 +99,20 @@ def _expire_holds(cur):
         )
         SELECT
             id_reservasi,
-            NULL,
+            NULL::bigint,
             'ditahan',
             'kedaluwarsa',
             'Batas waktu penahanan jadwal habis.'
-        FROM expired;
-    """)
+        FROM expired
+        UNION ALL
+        SELECT
+            id_reservasi,
+            NULL::bigint,
+            'menunggu',
+            'kedaluwarsa',
+            'Batas waktu konfirmasi admin habis.'
+        FROM unconfirmed;
+    """, (CONFIRM_WINDOW_HOURS,))
 
 
 def _find_field(field_id):
@@ -296,6 +327,264 @@ def _method_payload(method_id, ewallet, pemilik, nomor):
 
 
 
+@reservations_bp.route("/hold", methods=["POST"])
+@login_required
+def hold_slot():
+    """Kunci slot begitu diklik di halaman booking.
+
+    Membuat reservasi 'ditahan' tanpa pembayaran; dikonversi menjadi
+    reservasi pembayaran saat konfirmasi, atau kedaluwarsa/dibatalkan
+    jika pengguna pergi sebelum selesai.
+    """
+    data = request.get_json(silent=True) or {}
+
+    field_id = data.get("field_id")
+    tanggal = _parse_date(data.get("date"))
+    start_time = _parse_time(data.get("start_time"))
+    end_time = _parse_time(data.get("end_time"))
+
+    try:
+        duration = Decimal(str(data.get("duration")))
+    except (ArithmeticError, ValueError):
+        duration = None
+
+    if (
+        not field_id
+        or tanggal is None
+        or start_time is None
+        or end_time is None
+        or duration is None
+        or duration <= 0
+        or _minutes(end_time) - _minutes(start_time) != int(duration * 60)
+    ):
+        return jsonify({
+            "success": False,
+            "message": "Data jadwal tidak lengkap."
+        }), 400
+
+    if datetime.combine(tanggal, start_time) <= datetime.now():
+        return jsonify({
+            "success": False,
+            "message": "Jadwal yang dipilih sudah lewat."
+        }), 400
+
+    user_id = session["user_id"]
+    max_holds = int(current_app.config.get("MAX_ACTIVE_HOLDS", 2))
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(%s);",
+                    (user_id,)
+                )
+
+                _expire_holds(cur)
+
+                cur.execute(SQL_IDEMPOTENT_HOLD, (
+                    user_id,
+                    field_id,
+                    tanggal,
+                    start_time,
+                    end_time
+                ))
+                existing = cur.fetchone()
+
+                if existing is not None:
+                    return jsonify({
+                        "success": True,
+                        "reservation": {
+                            "id": existing["id_reservasi"],
+                            "hold_expires_at": (
+                                existing["hold_expires_at"].isoformat()
+                            ),
+                        },
+                    }), 200
+
+                cur.execute("""
+                    SELECT COUNT(*) AS jumlah
+                    FROM reservasi
+                    WHERE id_user = %s
+                      AND status_reservasi = 'ditahan'
+                      AND hold_expires_at > NOW();
+                """, (user_id,))
+
+                if cur.fetchone()["jumlah"] >= max_holds:
+                    return jsonify({
+                        "success": False,
+                        "message": (
+                            "Selesaikan atau tunggu pembayaran reservasi "
+                            "sebelumnya. Maksimal {} jadwal ditahan."
+                        ).format(max_holds)
+                    }), 409
+
+                cur.execute("""
+                    SELECT status FROM lapangan WHERE id_lapangan = %s;
+                """, (field_id,))
+                field = cur.fetchone()
+
+                if field is None:
+                    return jsonify({
+                        "success": False,
+                        "message": "Lapangan tidak ditemukan."
+                    }), 404
+
+                if field["status"] != "aktif":
+                    return jsonify({
+                        "success": False,
+                        "message": "Lapangan sedang tidak tersedia."
+                    }), 409
+
+                cur.execute("""
+                    SELECT jam_buka, jam_tutup, status
+                    FROM jam_operasional
+                    WHERE id_lapangan = %s
+                      AND hari = %s;
+                """, (field_id, tanggal.isoweekday()))
+                operational = cur.fetchone()
+
+                if operational is None or not operational["status"]:
+                    return jsonify({
+                        "success": False,
+                        "message": "Lapangan tutup pada hari tersebut."
+                    }), 409
+
+                if (
+                    start_time < operational["jam_buka"]
+                    or end_time > operational["jam_tutup"]
+                ):
+                    return jsonify({
+                        "success": False,
+                        "message": "Jadwal di luar jam operasional."
+                    }), 409
+
+                tariff = _get_tariff(
+                    cur, field_id, tanggal, start_time, end_time
+                )
+
+                if tariff is None:
+                    return jsonify({
+                        "success": False,
+                        "message": (
+                            "Tarif lapangan untuk jadwal tersebut "
+                            "belum tersedia."
+                        )
+                    }), 409
+
+                price = Decimal(tariff["harga_per_jam"])
+                total = price * duration
+
+                cur.execute("""
+                    INSERT INTO reservasi (
+                        id_user,
+                        id_lapangan,
+                        tanggal,
+                        jam_mulai,
+                        jam_selesai,
+                        durasi_jam,
+                        harga_per_jam,
+                        total_harga,
+                        status_reservasi,
+                        hold_expires_at
+                    )
+                    VALUES (
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s, 'ditahan',
+                        NOW() + (%s * INTERVAL '1 minute')
+                    )
+                    RETURNING id_reservasi, hold_expires_at;
+                """, (
+                    user_id,
+                    field_id,
+                    tanggal,
+                    start_time,
+                    end_time,
+                    duration,
+                    price,
+                    total,
+                    SELECTION_HOLD_MINUTES
+                ))
+                reservation = cur.fetchone()
+
+                cur.execute("""
+                    INSERT INTO reservasi_log (
+                        id_reservasi,
+                        id_user,
+                        status_sebelumnya,
+                        status_sesudahnya,
+                        keterangan
+                    )
+                    VALUES (%s, %s, NULL, 'ditahan', %s);
+                """, (
+                    reservation["id_reservasi"],
+                    user_id,
+                    "Jadwal dipilih dan ditahan sementara di halaman booking."
+                ))
+    except ExclusionViolation:
+        return jsonify({
+            "success": False,
+            "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
+        }), 409
+
+    return jsonify({
+        "success": True,
+        "reservation": {
+            "id": reservation["id_reservasi"],
+            "hold_expires_at": reservation["hold_expires_at"].isoformat()
+        },
+    }), 200
+
+
+@reservations_bp.route("/hold/release", methods=["POST"])
+@login_required
+def release_slot_hold():
+    """Lepas kunci slot pilihan yang belum menjadi pembayaran."""
+    data = request.get_json(silent=True) or {}
+    reservation_id = data.get("reservation_id") or data.get("id")
+    user_id = session["user_id"]
+
+    if not reservation_id:
+        return jsonify({"success": False, "message": "ID kunci tidak ada."}), 400
+
+    released = False
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            _expire_holds(cur)
+
+            cur.execute("""
+                UPDATE reservasi
+                SET status_reservasi = 'dibatalkan',
+                    hold_expires_at = NULL
+                WHERE id_reservasi = %s
+                  AND id_user = %s
+                  AND status_reservasi = 'ditahan'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM pembayaran WHERE id_reservasi = %s
+                  )
+                RETURNING id_reservasi;
+            """, (reservation_id, user_id, reservation_id))
+            released = cur.fetchone() is not None
+
+            if released:
+                cur.execute("""
+                    INSERT INTO reservasi_log (
+                        id_reservasi,
+                        id_user,
+                        status_sebelumnya,
+                        status_sesudahnya,
+                        keterangan
+                    )
+                    VALUES (%s, %s, 'ditahan', 'dibatalkan', %s);
+                """, (
+                    reservation_id,
+                    user_id,
+                    "Kunci pilihan jadwal dilepas pengguna."
+                ))
+
+    return jsonify({"success": True, "released": released}), 200
+
+
 @reservations_bp.route("/confirm", methods=["POST"])
 @rate_limit(
     "reservasi-konfirmasi", limit=10, window=60, key=by_user,
@@ -381,19 +670,88 @@ def confirm_reservation():
                 existing = cur.fetchone()
 
                 if existing is not None:
-                    method_payload = _method_payload(
-                        existing["id_pengaturan"],
-                        existing["nama_ewallet"]
-                        or existing["channel_pembayaran"],
-                        existing["nama_pemilik"],
-                        existing["nomor_akun"]
-                    )
+                    if existing["kode_transaksi"] is None:
+                        # Kunci pilihan dari klik slot: baru sekarang dibuatkan
+                        # pembayaran dengan metode yang dipilih di konfirmasi,
+                        # dan masa tahan pembayaran dimulai ulang dari sini.
+                        method = cur.execute(
+                            SQL_CONFIRM_METHOD, (channel_input,)
+                        )
+                        method = cur.fetchone()
+
+                        if method is None:
+                            return jsonify({
+                                "success": False,
+                                "message": (
+                                    "Metode pembayaran tidak tersedia. "
+                                    "Pilih metode lain."
+                                )
+                            }), 400
+
+                        transaction_code = "RSV-{}-{}".format(
+                            tanggal.strftime("%Y%m%d"),
+                            secrets.token_hex(3).upper()
+                        )
+
+                        cur.execute("""
+                            INSERT INTO pembayaran (
+                                id_reservasi,
+                                kode_transaksi,
+                                metode_pembayaran,
+                                channel_pembayaran,
+                                jumlah_pembayaran,
+                                status_pembayaran
+                            )
+                            VALUES (%s, %s, 'QRIS', %s, %s, 'menunggu');
+                        """, (
+                            existing["id_reservasi"],
+                            transaction_code,
+                            method["nama_ewallet"],
+                            existing["total_harga"]
+                        ))
+
+                        cur.execute("""
+                            UPDATE reservasi
+                            SET hold_expires_at = NOW()
+                                + (%s * INTERVAL '1 minute')
+                            WHERE id_reservasi = %s
+                            RETURNING hold_expires_at;
+                        """, (
+                            HOLD_MINUTES,
+                            existing["id_reservasi"]
+                        ))
+                        existing["hold_expires_at"] = (
+                            cur.fetchone()["hold_expires_at"]
+                        )
+                        existing["kode_transaksi"] = transaction_code
+                        existing["channel_pembayaran"] = (
+                            method["nama_ewallet"]
+                        )
+                        existing["jumlah_pembayaran"] = (
+                            existing["total_harga"]
+                        )
+
+                        method_payload = _method_payload(
+                            method["id_pengaturan"],
+                            method["nama_ewallet"],
+                            method["nama_pemilik"],
+                            method["nomor_akun"]
+                        )
+                    else:
+                        method_payload = _method_payload(
+                            existing["id_pengaturan"],
+                            existing["nama_ewallet"]
+                            or existing["channel_pembayaran"],
+                            existing["nama_pemilik"],
+                            existing["nomor_akun"]
+                        )
 
                     return jsonify({
                         "success": True,
                         "idempotent": True,
                         "message": (
-                            "Reservasi berhasil ditahan selama 10 menit."
+                            "Reservasi berhasil ditahan selama "
+                            f"{HOLD_MINUTES} menit."
                         ),
                         "reservation": {
                             "id": existing["id_reservasi"],
@@ -596,7 +954,7 @@ def confirm_reservation():
 
     return jsonify({
         "success": True,
-        "message": "Reservasi berhasil ditahan selama 10 menit.",
+        "message": f"Reservasi berhasil ditahan selama {HOLD_MINUTES} menit.",
         "reservation": {
             "id": reservation["id_reservasi"],
             "field": field["nama_lapangan"],

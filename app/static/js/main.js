@@ -144,6 +144,23 @@ document.addEventListener("DOMContentLoaded", function () {
         ".field-card",
         ".cta-band .container",
         ".admin-stat",
+        ".sport-head",
+        ".sport-feature",
+        ".sport-chips li",
+        ".listing-toolbar",
+        ".detail-media",
+        ".detail-content",
+        ".about-facts-row > div",
+        ".about-split > div",
+        ".about-card",
+        ".about-faq details",
+        ".about-title",
+        ".rsv-head",
+        ".rsv-filter",
+        ".rsv-table-wrap",
+        ".booking-form-card",
+        ".booking-summary",
+        ".reservation-detail-grid > div",
     ].join(",");
 
     const observer = new IntersectionObserver(function (entries) {
@@ -171,5 +188,26 @@ document.addEventListener("DOMContentLoaded", function () {
         el.style.transitionDelay = (index * 80) + "ms";
         el.classList.add("reveal");
         observer.observe(el);
+    });
+});
+
+// Unggah file custom: tombol memicu input native yang disembunyikan,
+// nama file ditampilkan dalam Bahasa Indonesia, bukan teks default browser.
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-file-trigger]").forEach(function (button) {
+        const input = document.getElementById(button.dataset.fileTrigger);
+        if (!input) return;
+
+        const nameEl = document.getElementById(input.id + "Name");
+
+        button.addEventListener("click", function () {
+            if (!input.disabled) input.click();
+        });
+
+        input.addEventListener("change", function () {
+            if (!nameEl) return;
+            const file = input.files && input.files[0];
+            nameEl.textContent = file ? file.name : "Belum ada file dipilih";
+        });
     });
 });

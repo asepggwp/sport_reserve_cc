@@ -1,13 +1,9 @@
 {% extends "base.html" %} {% block title %}Detail Reservasi - SportReserve{%
 endblock %} {% block content %}
+<div class="dark-page">
 <section class="reservation-section">
   <div class="container">
-    <a href="{{ url_for('reservations.list_reservations') }}" class="back-link">
-      ← Kembali ke Reservasi Saya
-    </a>
-
     <div class="booking-header">
-      <span class="section-label">DETAIL RESERVASI</span>
       <h1>{{ reservation.nama_lapangan }}</h1>
       <p>
         Kode transaksi: <strong>{{ reservation.kode_transaksi or "-" }}</strong>
@@ -107,12 +103,19 @@ endblock %} {% block content %}
           </div>
 
           <div class="form-group">
-            <label for="paymentProof">Bukti Pembayaran</label>
-            <input
-              type="file"
-              id="paymentProof"
-              accept="image/png,image/jpeg,image/webp"
-            />
+            <label>Bukti Pembayaran</label>
+            <div class="file-upload-field">
+              <button type="button" class="file-upload-btn" data-file-trigger="paymentProof">
+                Pilih Bukti
+              </button>
+              <span class="file-upload-name" id="paymentProofName">Belum ada file dipilih</span>
+              <input
+                type="file"
+                id="paymentProof"
+                class="file-upload-native"
+                accept="image/png,image/jpeg,image/webp"
+              />
+            </div>
             <small>Format JPG, PNG, atau WebP. Maksimal 5 MB.</small>
           </div>
 
@@ -169,7 +172,7 @@ endblock %} {% block content %}
             >
           </div>
           {% endif %}
-          <div class="ticket-status">✔ LUNAS &middot; DIKONFIRMASI</div>
+          <div class="ticket-status">LUNAS &middot; DIKONFIRMASI</div>
           <p class="ticket-note">
             Tunjukkan tiket ini kepada petugas saat datang.
           </p>
@@ -198,6 +201,7 @@ endblock %} {% block content %}
     </div>
   </div>
 </section>
+</div>
 {% endblock %}
 
 {% block scripts %}

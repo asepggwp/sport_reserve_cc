@@ -18,6 +18,29 @@
     return element;
   }
 
+  // Lencana merek metode: logo teks OVO (ungu), inisial untuk metode lain.
+  function brandBadge(name) {
+    const key = String(name || "").toLowerCase();
+    const badge = create("span", "method-brand");
+
+    if (key.includes("ovo")) {
+      badge.classList.add("method-brand--ovo");
+      badge.textContent = "OVO";
+      return badge;
+    }
+
+    const initials = String(name || "")
+      .split(/[^a-zA-Z0-9]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(function (word) { return word[0].toUpperCase(); })
+      .join("");
+
+    badge.classList.add("method-brand--generic");
+    badge.textContent = initials || "?";
+    return badge;
+  }
+
   async function fetchMethods() {
     const response = await fetch("/payments/methods");
     const data = await response.json();
@@ -68,7 +91,10 @@
           });
 
           const body = create("span", "method-choice-body");
-          body.appendChild(create("strong", "", method.ewallet));
+          body.appendChild(brandBadge(method.ewallet));
+          if (!method.ewallet.toLowerCase().includes("ovo")) {
+            body.appendChild(create("strong", "", method.ewallet));
+          }
           body.appendChild(create("small", "", "a.n. " + method.pemilik));
 
           label.appendChild(input);
@@ -209,7 +235,10 @@
     panel.appendChild(image);
 
     const meta = create("div", "payment-qr-meta");
-    meta.appendChild(create("strong", "", method.ewallet));
+    meta.appendChild(brandBadge(method.ewallet));
+    if (!method.ewallet.toLowerCase().includes("ovo")) {
+      meta.appendChild(create("strong", "", method.ewallet));
+    }
     meta.appendChild(create("span", "", "a.n. " + method.pemilik));
 
     if (method.nomor) {
@@ -251,8 +280,12 @@
     const buttons = [];
 
     methods.forEach(function (method) {
-      const button = create("button", "payment-method-tab", method.ewallet);
+      const button = create("button", "payment-method-tab");
       button.type = "button";
+      button.appendChild(brandBadge(method.ewallet));
+      if (!method.ewallet.toLowerCase().includes("ovo")) {
+        button.appendChild(document.createTextNode(" " + method.ewallet));
+      }
 
       button.addEventListener("click", function () {
         buttons.forEach(function (other) {
