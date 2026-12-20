@@ -601,6 +601,23 @@ Sumber rinci: bagian S-1 sampai S-11. Tingkat: P0 mendesak, P1 tinggi, P2 sedang
 | Kunci Midtrans: SERVER_KEY dan SIGNATURE_KEY | Belum dikonfirmasi apakah dua nilai itu dipisah di Vercel | Bila berbeda, webhook asli ditolak (aman, tetapi konfirmasi hanya lewat polling status) | Asep pastikan isi keduanya sama |
 | Jam tutup maksimal 23:59 | Batas desain kolom `time` | Tidak bisa jadwal melewati tengah malam | Pecah dua jadwal bila diperlukan |
 
+## Changelog perbaikan (E5)
+
+Branch `fix/praktik8-audit-edo`, satu bug satu commit (kecuali T-05/T-11/T-12 yang satu pola di berkas yang sama). Semua lulus `pytest -m "not concurrency"` (162 tes).
+
+| Commit | Bug | Prioritas | Ringkasan |
+|---|---|---|---|
+| `0f733f1` | T-01 | P1 | Status akun dicek tiap permintaan; akun nonaktif langsung keluar |
+| `6bd4065` | T-07 | P1 | Cek jadwal lewat memakai WIB |
+| `e1bbf4c` | T-05, T-11, T-12 | P1/P2 | Isian salah tipe atau panjang ditolak 400, bukan 500 |
+| `724b942` | T-08 | P2 | Pembatas laju pada token dan status Midtrans |
+| `a82c304` | T-09 | P2 | Pembayaran terlambat tercatat di log aktivitas admin |
+| `8ef27e6` | T-10 | P2 | Migrasi indeks log (belum di production, izin Acep) |
+| `b3ddc9b` | T-13 | P2 | Pop-up notifikasi tidak muncul ulang, bisa ditutup |
+| `687076d` | T-14 | P2 | Label pembayaran "Dibatalkan" untuk pembatalan pelanggan |
+
+T-02, T-03, T-04, T-06 diperbaiki oleh Asep di `main`.
+
 ## Log perbaikan
 
 ### T-01 (commit `0f733f1`)
