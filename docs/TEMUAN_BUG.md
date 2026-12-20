@@ -623,7 +623,7 @@ T-02, T-03, T-04, T-06 diperbaiki oleh Asep di `main`.
 - Skema `dev-edo` dibandingkan dengan production lewat Neon: diff kosong.
 - Sebelum: indeks belum ada; `pembayaran_log` 5 baris, `reservasi_log` 22 baris.
 - Dijalankan: dua `CREATE INDEX IF NOT EXISTS` dalam satu transaksi (isi `database/migration_indeks_log.sql`), atas arahan Edo setelah dikonfirmasi aman ke Acep.
-- Sesudah: kedua indeks (`idx_pembayaran_log_pembayaran`, `idx_reservasi_log_reservasi`) terdaftar di production. Tidak ada data yang berubah. Pembatalan bila perlu: `DROP INDEX`.
+- Sesudah: kedua indeks (`idx_pembayaran_log_pembayaran`, `idx_reservasi_log_reservasi`) terdaftar di production (`T-10-production-1-cabang-production-query.png`, `T-10-production-2-hasil-dua-indeks.png`). Tidak ada data yang berubah. Pembatalan bila perlu: `DROP INDEX`.
 
 ## Log perbaikan
 
