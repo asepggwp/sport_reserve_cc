@@ -31,12 +31,28 @@
 
   // ---------- Langkah 3: pilihan metode ----------
 
+  // Pembayaran otomatis lewat Midtrans Snap (tampil paling atas).
+  const AUTO_METHODS = [
+    {
+      ewallet: "MIDTRANS_QRIS",
+      label: "QRIS",
+      note: "Scan dari aplikasi e-wallet atau m-banking. Terkonfirmasi otomatis.",
+    },
+    {
+      ewallet: "MIDTRANS_BCA_VA",
+      label: "BCA Virtual Account",
+      note: "Transfer ke nomor VA BCA. Terkonfirmasi otomatis.",
+    },
+  ];
+
   function loadChoices(container, onChange, preselect) {
     if (!container) return;
 
     fetchMethods()
       .then(function (methods) {
         container.textContent = "";
+        // Metode manual disembunyikan; hanya pembayaran otomatis.
+        methods = AUTO_METHODS.slice();
 
         if (!methods.length) {
           selected = null;
@@ -68,8 +84,12 @@
           });
 
           const body = create("span", "method-choice-body");
-          body.appendChild(create("strong", "", method.ewallet));
-          body.appendChild(create("small", "", "a.n. " + method.pemilik));
+          body.appendChild(
+            create("strong", "", method.label || method.ewallet),
+          );
+          body.appendChild(
+            create("small", "", method.note || "a.n. " + method.pemilik),
+          );
 
           label.appendChild(input);
           label.appendChild(body);

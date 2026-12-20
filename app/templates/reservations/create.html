@@ -314,7 +314,7 @@ endblock %} {% block content %}
           <div class="confirmation-section" id="methodSection">
             <h3>Metode Pembayaran</h3>
             <p class="booking-subtitle">
-              Pilih metode QRIS. Kode QR dan nominal tampil pada langkah
+              Pilih metode pembayaran. Detail pembayaran tampil pada langkah
               berikutnya.
             </p>
             <div class="method-choices" id="methodChoices">
@@ -393,31 +393,34 @@ endblock %} {% block content %}
             </p>
           </div>
 
-          <div class="payment-placeholder" id="qrisContainer">
-            <h3>Bayar dengan QRIS</h3>
-            <p id="qrisMessage">
-              QRIS tampil setelah reservasi dikonfirmasi.
-            </p>
-          </div>
-
-          <div class="form-group">
+          <div class="form-group" id="midtransBlock">
             <button type="button" class="btn-primary" id="payMidtrans">
-              Bayar Otomatis (Midtrans Sandbox)
+              Bayar Sekarang
             </button>
             <small>
-              Langsung terkonfirmasi setelah pembayaran berhasil. Atau bayar
-              lewat QRIS dan unggah bukti di bawah.
+              Reservasi terkonfirmasi otomatis setelah pembayaran
+              berhasil.
             </small>
           </div>
 
-          <div class="form-group">
-            <label for="paymentProof">Unggah Bukti Pembayaran</label>
-            <input
-              type="file"
-              id="paymentProof"
-              accept="image/png,image/jpeg,image/webp"
-            />
-            <small>Format JPG, PNG, atau WebP.</small>
+          <div class="manual-payment" id="manualPayment">
+
+            <div class="payment-placeholder" id="qrisContainer">
+              <h3>Bayar dengan QRIS</h3>
+              <p id="qrisMessage">
+                QRIS tampil setelah reservasi dikonfirmasi.
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label for="paymentProof">Unggah Bukti Pembayaran</label>
+              <input
+                type="file"
+                id="paymentProof"
+                accept="image/png,image/jpeg,image/webp"
+              />
+              <small>Format JPG, PNG, atau WebP.</small>
+            </div>
           </div>
 
           <div id="paymentMessage" class="auth-message" hidden></div>

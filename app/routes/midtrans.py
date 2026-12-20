@@ -43,6 +43,13 @@ def _config():
     )
 
 
+# Pemetaan channel_pembayaran -> enabled_payments Snap.
+SNAP_ENABLED_PAYMENTS = {
+    "MIDTRANS_QRIS": ["other_qris"],
+    "MIDTRANS_BCA_VA": ["bca_va"],
+}
+
+
 def _request_snap_token(server_key, is_production, payload):
     auth = base64.b64encode((server_key + ":").encode("utf-8")).decode()
     req = urllib.request.Request(
@@ -91,6 +98,7 @@ def create_token(reservation_id):
             cur.execute("""
                 SELECT r.status_reservasi, r.hold_expires_at,
                        p.kode_transaksi, p.jumlah_pembayaran,
+                       p.channel_pembayaran,
                        u.nama, u.email
                 FROM reservasi r
                 JOIN pembayaran p
@@ -135,6 +143,13 @@ def create_token(reservation_id):
         },
         "expiry": {"unit": "minutes", "duration": minutes_left},
     }
+
+    # Channel Midtrans dari langkah 3: popup langsung ke metode itu.
+    enabled = SNAP_ENABLED_PAYMENTS.get(
+        str(row["channel_pembayaran"] or "").upper()
+    )
+    if enabled:
+        payload["enabled_payments"] = enabled
 
     try:
         data = _request_snap_token(server_key, is_production, payload)
