@@ -279,6 +279,41 @@ endblock %} {% block content %}
   })();
 </script>
 
+<script>
+  // Webhook Midtrans bisa datang beberapa detik setelah pelanggan kembali
+  // dari Snap/simulator: pantau status, muat ulang begitu berubah.
+  (function () {
+    var panel = document.getElementById("uploadPanel");
+    var watching = false;
+
+    window.watchPaymentStatus = function () {
+      if (!panel || watching) return;
+      watching = true;
+      var id = Number(panel.dataset.reservationId);
+      var tries = 0;
+
+      (function tick() {
+        if (tries++ >= 75) { watching = false; return; } // ~5 menit
+        fetch("/midtrans/status/" + id, { cache: "no-store" })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data.success && data.status_reservasi !== "ditahan") {
+              window.location.reload();
+              return;
+            }
+            setTimeout(tick, 4000);
+          })
+          .catch(function () { setTimeout(tick, 5000); });
+      })();
+    };
+
+    var qris = document.getElementById("qrisContainer");
+    var channel = (qris && qris.dataset.channel) || "";
+    if (channel.toUpperCase().indexOf("MIDTRANS_") === 0) {
+      window.watchPaymentStatus();
+    }
+  })();
+</script>
 <script src="{{ url_for('static', filename='js/payment-methods.js') }}"></script>
 <script src="{{ url_for('static', filename='js/payment-upload.js') }}"></script>
 <script>
@@ -427,10 +462,11 @@ endblock %} {% block content %}
         window.snap.pay(data.token, {
           onSuccess: function () {
             show("Pembayaran diterima. Mengonfirmasi reservasi...");
-            setTimeout(function () { window.location.reload(); }, 3000);
+            window.watchPaymentStatus();
           },
           onPending: function () {
-            show("Menunggu pembayaran selesai.");
+            show("Menunggu pembayaran selesai. Status diperbarui otomatis.");
+            window.watchPaymentStatus();
           },
           onError: function () {
             show("Pembayaran gagal. Silakan coba lagi.");

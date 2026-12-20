@@ -12,6 +12,7 @@ import json
 import math
 import secrets
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -27,6 +28,10 @@ midtrans_bp = Blueprint("midtrans", __name__, url_prefix="/midtrans")
 SNAP_API = {
     False: "https://app.sandbox.midtrans.com/snap/v1/transactions",
     True: "https://app.midtrans.com/snap/v1/transactions",
+}
+STATUS_API = {
+    False: "https://api.sandbox.midtrans.com/v2/{}/status",
+    True: "https://api.midtrans.com/v2/{}/status",
 }
 SNAP_JS = {
     False: "https://app.sandbox.midtrans.com/snap/snap.js",
@@ -66,6 +71,17 @@ def _request_snap_token(server_key, is_production, payload):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _get_transaction_status(server_key, is_production, order_id):
+    auth = base64.b64encode((server_key + ":").encode("utf-8")).decode()
+    req = urllib.request.Request(
+        STATUS_API[is_production].format(urllib.parse.quote(order_id)),
+        headers={"Accept": "application/json",
+                 "Authorization": "Basic " + auth},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def _signature_valid(data, server_key):
     raw = "{}{}{}{}".format(
         data.get("order_id", ""),
@@ -97,7 +113,7 @@ def create_token(reservation_id):
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT r.status_reservasi, r.hold_expires_at,
-                       p.kode_transaksi, p.jumlah_pembayaran,
+                       p.id_pembayaran, p.kode_transaksi, p.jumlah_pembayaran,
                        p.channel_pembayaran,
                        u.nama, u.email
                 FROM reservasi r
@@ -169,12 +185,110 @@ def create_token(reservation_id):
             "message": "Pembayaran otomatis gagal dimulai. Coba lagi."
         }), 502
 
+    # Catat order_id agar status bisa ditanyakan ke Midtrans
+    # bila webhook tidak sampai (lihat payment_status).
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO pembayaran_log (
+                        id_pembayaran, event_reference,
+                        status_sebelumnya, status_sesudahnya, payload
+                    )
+                    VALUES (%s, %s, 'menunggu', 'menunggu', %s)
+                    ON CONFLICT (event_reference) DO NOTHING
+                """, (
+                    row["id_pembayaran"], "snap:" + order_id,
+                    Json({"order_id": order_id})
+                ))
+    except Exception as exc:  # pencatatan tidak boleh menggagalkan bayar
+        current_app.logger.warning("Gagal mencatat order Snap: %s", exc)
+
     return jsonify({
         "success": True,
         "token": data["token"],
         "client_key": client_key,
         "snap_js": SNAP_JS[is_production],
     })
+
+
+@midtrans_bp.route("/status/<int:reservation_id>", methods=["GET"])
+@login_required
+def payment_status(reservation_id):
+    """Status terkini untuk polling halaman detail sambil menunggu webhook."""
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT r.status_reservasi,
+                       (SELECT p.status_pembayaran FROM pembayaran p
+                         WHERE p.id_reservasi = r.id_reservasi
+                         ORDER BY p.id_pembayaran DESC LIMIT 1)
+                       AS status_pembayaran
+                FROM reservasi r
+                WHERE r.id_reservasi = %s AND r.id_user = %s
+            """, (reservation_id, session["user_id"]))
+            row = cur.fetchone()
+
+    if row is None:
+        return jsonify({"success": False, "message": "Tidak ditemukan."}), 404
+
+    if row["status_reservasi"] == "ditahan" and _sync_from_midtrans(
+        reservation_id
+    ):
+        row = {"status_reservasi": "dikonfirmasi",
+               "status_pembayaran": "berhasil"}
+
+    return jsonify({
+        "success": True,
+        "status_reservasi": row["status_reservasi"],
+        "status_pembayaran": row["status_pembayaran"],
+    })
+
+
+def _sync_from_midtrans(reservation_id):
+    """Tanya Status API Midtrans untuk order Snap reservasi ini.
+
+    Cadangan jika webhook terlambat/tidak sampai. Data diambil langsung
+    dari Midtrans dengan server key, jadi tidak perlu cek signature.
+    Mengembalikan True bila pembayaran terkonfirmasi.
+    """
+    server_key, _, is_production = _config()
+    if not server_key:
+        return False
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT l.payload->>'order_id' AS order_id
+                FROM pembayaran_log l
+                JOIN pembayaran p ON p.id_pembayaran = l.id_pembayaran
+                WHERE p.id_reservasi = %s
+                  AND p.status_pembayaran = 'menunggu'
+                  AND l.event_reference LIKE 'snap:%%'
+                ORDER BY l.id_log DESC
+                LIMIT 3
+            """, (reservation_id,))
+            order_ids = [r["order_id"] for r in cur.fetchall()]
+
+    for order_id in order_ids:
+        try:
+            data = _get_transaction_status(
+                server_key, is_production, order_id
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                current_app.logger.warning(
+                    "Status Midtrans %s gagal: %s", order_id, exc.code
+                )
+            continue
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            current_app.logger.warning("Gagal menghubungi Midtrans: %s", exc)
+            return False
+
+        if str(data.get("transaction_status")) in ("settlement", "capture"):
+            _, code = _process_event(data)
+            return code == 200
+    return False
 
 
 @midtrans_bp.route("/notification", methods=["POST"])
@@ -191,6 +305,14 @@ def notification():
             "success": False, "message": "Signature tidak valid."
         }), 403
 
+    return _process_event(data)
+
+
+def _process_event(data):
+    """Terapkan status transaksi Midtrans ke pembayaran & reservasi.
+
+    Dipakai webhook (setelah signature valid) dan _sync_from_midtrans.
+    """
     order_id = str(data.get("order_id", ""))
     transaction_status = str(data.get("transaction_status", ""))
     fraud_status = str(data.get("fraud_status", "accept"))
