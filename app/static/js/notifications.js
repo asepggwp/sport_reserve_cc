@@ -23,7 +23,15 @@
     bell.type = "button";
     bell.setAttribute("aria-label", "Notifikasi");
     bell.setAttribute("aria-expanded", "false");
-    bell.appendChild(create("span", "notif-bell-icon", "🔔"));
+    bell.appendChild(create("span", "notif-bell-icon"));
+    bell.querySelector(".notif-bell-icon").innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" ' +
+      'viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true">' +
+      '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>' +
+      '<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>' +
+      "</svg>";
 
     badge = create("span", "notif-badge");
     badge.hidden = true;
@@ -53,7 +61,15 @@
     });
 
     document.body.appendChild(panel);
-    document.body.appendChild(bell);
+
+    const slot = document.querySelector("[data-notif-slot]");
+
+    if (slot) {
+      slot.appendChild(bell);
+    } else {
+      bell.classList.add("notif-bell--fixed");
+      document.body.appendChild(bell);
+    }
   }
 
   function setBadge(count) {
@@ -180,39 +196,8 @@
     else openPanel();
   }
 
-  function updateOffset() {
-    const footer = document.querySelector(".footer");
-
-    if (!footer) return;
-
-    const overlap = window.innerHeight - footer.getBoundingClientRect().top;
-    const offset =
-      overlap > 0
-        ? Math.max(
-            24,
-            Math.min(Math.round(overlap) + 24, window.innerHeight - 90),
-          )
-        : 24;
-
-    document.documentElement.style.setProperty(
-      "--notif-bottom",
-      offset + "px",
-    );
-  }
-
-  let offsetFrame = 0;
-
-  function scheduleOffset() {
-    cancelAnimationFrame(offsetFrame);
-
-    offsetFrame = requestAnimationFrame(updateOffset);
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
     build();
-    updateOffset();
-    window.addEventListener("scroll", scheduleOffset, { passive: true });
-    window.addEventListener("resize", scheduleOffset);
     load();
     setInterval(load, POLL_MS);
   });

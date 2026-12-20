@@ -44,13 +44,14 @@
 
       <div class="detail-content">
 
-        <span class="field-type">{{ field.type }}</span>
+        <div class="detail-badges">
+          <span class="field-type">{{ field.type }}</span>
+          <span class="detail-status">{{ field.status }}</span>
+        </div>
 
         <h1>{{ field.name }}</h1>
 
         <p class="detail-location">⌖ {{ field.location }}</p>
-
-        <span class="detail-status">{{ field.status }}</span>
 
         <div class="detail-divider"></div>
 
@@ -62,6 +63,9 @@
 
         <div class="detail-price">
           <small>Harga sewa mulai dari</small>
+          <s class="field-price-old detail-price-old"
+            >Rp{{ "{:,.0f}".format(field.original_price).replace(",", ".") }}</s
+          >
           <h2>
             Rp{{ "{:,.0f}".format(field.price).replace(",", ".") }}
             <span>/ jam</span>

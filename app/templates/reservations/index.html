@@ -25,22 +25,19 @@
 
     {% if reservations %}
 
-    <div class="rsv-chips" id="rsvChips">
-      <button type="button" class="rsv-chip active" data-group="semua" aria-pressed="true">
-        Semua ({{ reservations|length }})
-      </button>
-      <button type="button" class="rsv-chip" data-group="menunggu" aria-pressed="false">
-        Menunggu ({{ reservations|selectattr('status_reservasi', 'in', ['ditahan', 'menunggu'])|list|length }})
-      </button>
-      <button type="button" class="rsv-chip" data-group="dikonfirmasi" aria-pressed="false">
-        Dikonfirmasi ({{ reservations|selectattr('status_reservasi', 'in', ['dikonfirmasi', 'selesai'])|list|length }})
-      </button>
-      <button type="button" class="rsv-chip" data-group="dibatalkan" aria-pressed="false">
-        Dibatalkan ({{ reservations|selectattr('status_reservasi', 'in', ['dibatalkan', 'kedaluwarsa'])|list|length }})
-      </button>
-    </div>
-
     <div class="rsv-filter">
+      <select id="rsvGroup" aria-label="Filter status reservasi">
+        <option value="semua">Semua Status ({{ reservations|length }})</option>
+        <option value="menunggu">
+          Menunggu ({{ reservations|selectattr('status_reservasi', 'in', ['ditahan', 'menunggu'])|list|length }})
+        </option>
+        <option value="dikonfirmasi">
+          Dikonfirmasi ({{ reservations|selectattr('status_reservasi', 'in', ['dikonfirmasi', 'selesai'])|list|length }})
+        </option>
+        <option value="dibatalkan">
+          Dibatalkan ({{ reservations|selectattr('status_reservasi', 'in', ['dibatalkan', 'kedaluwarsa'])|list|length }})
+        </option>
+      </select>
       <select id="rsvField" aria-label="Filter lapangan">
         <option value="">Semua Lapangan Futsal</option>
         {% for nama in reservations|map(attribute='nama_lapangan')|unique|sort %}
@@ -48,6 +45,18 @@
         {% endfor %}
       </select>
       <button type="button" class="rsv-reset" id="rsvReset">Reset Filter</button>
+      <div class="rsv-chips" role="group" aria-label="Filter status reservasi">
+        <button type="button" class="rsv-chip active" data-group="semua">Semua ({{ reservations|length }})</button>
+        <button type="button" class="rsv-chip" data-group="menunggu">
+          Menunggu ({{ reservations|selectattr('status_reservasi', 'in', ['ditahan', 'menunggu'])|list|length }})
+        </button>
+        <button type="button" class="rsv-chip" data-group="dikonfirmasi">
+          Dikonfirmasi ({{ reservations|selectattr('status_reservasi', 'in', ['dikonfirmasi', 'selesai'])|list|length }})
+        </button>
+        <button type="button" class="rsv-chip" data-group="dibatalkan">
+          Dibatalkan ({{ reservations|selectattr('status_reservasi', 'in', ['dibatalkan', 'kedaluwarsa'])|list|length }})
+        </button>
+      </div>
     </div>
 
     <div class="rsv-table-wrap">
@@ -72,7 +81,7 @@
             <td>{{ item.total_harga|rupiah }}</td>
             <td>
               <span class="status-badge status-{{ item.status_reservasi }}">
-                {{ item.label_reservasi }}
+                {% if item.status_reservasi == 'menunggu' %}Menunggu{% else %}{{ item.label_reservasi }}{% endif %}
               </span>
             </td>
             <td>
@@ -88,6 +97,10 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="rsv-mobile-actions">
+      <a href="{{ url_for('fields.list_fields') }}" class="btn-primary">+ Reservasi Baru</a>
     </div>
 
     {% else %}
@@ -108,18 +121,22 @@
 {% block scripts %}
 <script>
   (function () {
-    var chips = document.querySelectorAll(".rsv-chip");
+    var groupSelect = document.getElementById("rsvGroup");
     var select = document.getElementById("rsvField");
     var reset = document.getElementById("rsvReset");
+    var chips = document.querySelectorAll(".rsv-chip[data-group]");
     var rows = document.querySelectorAll(".rsv-table tbody tr[data-group]");
     var none = document.getElementById("rsvNone");
-    if (!chips.length) return;
-
-    var group = "semua";
+    if (!groupSelect || !select || !reset) return;
 
     function apply() {
+      var group = groupSelect.value;
       var field = select.value;
       var shown = 0;
+
+      chips.forEach(function (chip) {
+        chip.classList.toggle("active", chip.dataset.group === group);
+      });
 
       rows.forEach(function (row) {
         var okGroup = group === "semua" || row.dataset.group === group;
@@ -132,28 +149,19 @@
       none.hidden = shown !== 0;
     }
 
+    groupSelect.addEventListener("change", apply);
+    select.addEventListener("change", apply);
+
     chips.forEach(function (chip) {
       chip.addEventListener("click", function () {
-        group = chip.dataset.group;
-        chips.forEach(function (c) {
-          var on = c === chip;
-          c.classList.toggle("active", on);
-          c.setAttribute("aria-pressed", on ? "true" : "false");
-        });
+        groupSelect.value = chip.dataset.group;
         apply();
       });
     });
 
-    select.addEventListener("change", apply);
-
     reset.addEventListener("click", function () {
-      group = "semua";
+      groupSelect.value = "semua";
       select.value = "";
-      chips.forEach(function (c) {
-        var on = c.dataset.group === "semua";
-        c.classList.toggle("active", on);
-        c.setAttribute("aria-pressed", on ? "true" : "false");
-      });
       apply();
     });
   })();

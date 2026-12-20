@@ -47,6 +47,52 @@ document.addEventListener("DOMContentLoaded", function () {
   const bookingNotes = document.getElementById("bookingNotes");
 
   // ==========================================
+  // VALIDASI KAPASITAS JUMLAH PEMAIN (MAKS 30)
+  // ==========================================
+
+  const MAX_PLAYERS = 30;
+  const playerValidators = new Map();
+
+  function validatePlayerCount(input) {
+    const error = playerValidators.get(input);
+    const value = Number(input.value);
+
+    if (input.value !== "" && Number.isFinite(value) && value > MAX_PLAYERS) {
+      error.textContent =
+        "Kapasitas lebih dari " + MAX_PLAYERS + " pemain.";
+      error.hidden = false;
+      input.classList.add("is-invalid");
+      input.setAttribute("aria-invalid", "true");
+      return false;
+    }
+
+    error.textContent = "";
+    error.hidden = true;
+    input.classList.remove("is-invalid");
+    input.removeAttribute("aria-invalid");
+    return true;
+  }
+
+  function setupPlayerCapacity(input) {
+    const error = document.createElement("small");
+    error.className = "field-error";
+    error.hidden = true;
+    error.setAttribute("role", "alert");
+    error.id = input.id + "Error";
+
+    input.insertAdjacentElement("afterend", error);
+    input.setAttribute("aria-describedby", error.id);
+
+    playerValidators.set(input, error);
+
+    input.addEventListener("input", function () {
+      validatePlayerCount(input);
+    });
+  }
+
+  [trainingPlayers, teamAPlayers, teamBPlayers].forEach(setupPlayerCapacity);
+
+  // ==========================================
   // ELEMEN TAHAP 3
   // ==========================================
 
@@ -412,6 +458,12 @@ document.addEventListener("DOMContentLoaded", function () {
     saveState();
   }
 
+  function syncConfirmButton() {
+    const channel = window.PaymentMethods ? PaymentMethods.selected() : null;
+
+    confirmButton.disabled = reservationCreated || loading || !channel;
+  }
+
   // ==========================================
   // RINGKASAN JADWAL
   // ==========================================
@@ -540,6 +592,7 @@ document.addEventListener("DOMContentLoaded", function () {
       // tidak muncul setelah tanggal/durasi dikosongkan.
       requestNumber++;
       loading = false;
+      syncConfirmButton();
 
       timeSlots.innerHTML = "";
 
@@ -600,6 +653,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } finally {
       if (currentRequest === requestNumber) {
         loading = false;
+        syncConfirmButton();
       }
     }
   }
@@ -648,6 +702,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     setFieldsRequired(trainingFields, activity === "latihan");
     setFieldsRequired(friendlyFields, activity === "friendly_match");
+
+    [trainingPlayers, teamAPlayers, teamBPlayers].forEach((input) => {
+      if (playerValidators.has(input)) validatePlayerCount(input);
+    });
   }
 
   activityType.addEventListener("change", function () {
@@ -670,6 +728,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const activeFields =
       activityType.value === "latihan" ? trainingFields : friendlyFields;
+
+    const activePlayerInputs =
+      activityType.value === "latihan"
+        ? [trainingPlayers]
+        : [teamAPlayers, teamBPlayers];
+
+    let playersValid = true;
+    let firstInvalidPlayer = null;
+
+    activePlayerInputs.forEach((input) => {
+      if (!validatePlayerCount(input)) {
+        playersValid = false;
+        if (!firstInvalidPlayer) firstInvalidPlayer = input;
+      }
+    });
+
+    if (!playersValid) {
+      firstInvalidPlayer.focus();
+      return false;
+    }
 
     const inputs = activeFields.querySelectorAll("input");
 
@@ -1100,9 +1178,7 @@ document.addEventListener("DOMContentLoaded", function () {
     PaymentMethods.loadChoices(
       document.getElementById("methodChoices"),
       function (channel) {
-        confirmButton.disabled =
-          reservationCreated || loading || !channel;
-
+        syncConfirmButton();
         saveState();
       },
       savedChannel

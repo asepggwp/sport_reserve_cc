@@ -122,7 +122,7 @@
 
 <section class="home-section">
   <div class="container">
-    <div class="listing-toolbar">
+    <div class="listing-toolbar listing-toolbar--split">
       <div>
         <h2>Lapangan Tersedia</h2>
         <p>Beberapa lapangan futsal pilihan di Bandung.</p>
@@ -134,7 +134,9 @@
 
     <div class="field-grid">
       {% for field in fields %}
-      <article class="field-card" data-price="{{ field.price }}">
+      <a href="{{ url_for('fields.detail_field', field_id=field.id) }}"
+         class="field-card field-card-link"
+         data-price="{{ field.price }}">
         <div class="field-image">
           {% if field.image %}
           <img src="{{ field.image }}" alt="{{ field.name }}" />
@@ -157,19 +159,17 @@
 
           <div class="field-card-footer">
             <div class="field-price">
+              <s class="field-price-old">Rp{{ "{:,.0f}".format(field.original_price).replace(",", ".") }}</s>
               <strong>Rp{{ "{:,.0f}".format(field.price).replace(",", ".") }}</strong>
               <small>/ jam</small>
             </div>
 
-            <a
-              href="{{ url_for('fields.detail_field', field_id=field.id) }}"
-              class="field-detail-btn"
-            >
+            <span class="field-detail-btn">
               Lihat Detail
-            </a>
+            </span>
           </div>
         </div>
-      </article>
+      </a>
       {% endfor %}
     </div>
 
