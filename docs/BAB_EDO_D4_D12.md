@@ -143,6 +143,8 @@ request, validasi, form admin): **43 lulus, 0 temuan**
 Percobaan pertama, sebelum deploy diperbarui, menemukan 6 temuan lama; itu bukti uji
 benar-benar mendeteksi kode lama.
 
+**Uji kinerja sederhana (21 Des 2026).** Lima kali permintaan per halaman di URL publik, tanpa login: `/health` sekitar 2 detik, daftar lapangan sekitar 2,1 detik, beranda sekitar 3,5 detik, berkas statis sekitar 0,8 detik; semua HTTP 200 dan stabil antar percobaan. Ini observasi, bukan benchmark kapasitas (detail di S-13, `TEMUAN_BUG.md`).
+
 **Putaran kedua (21 Des 2026), fitur booking offline kasir.** Fitur ini masuk ke `main` sesudah
 uji di atas, sehingga diaudit terpisah (S-12): kontrol akses aman, tetapi pemesanan yang sah
 menghasilkan error 500 (T-16). Sesudah perbaikan T-16 sampai T-18 dan deploy, uji negatif di
@@ -198,6 +200,7 @@ T-10 (rencana eksekusi memakai indeks, bukan pindai penuh).
 | Uji unggah foto dan bukti ke storage | Storage dipakai bersama tim, tidak diuji agar data tim tidak terganggu | Jalur unggah tidak tercakup uji otomatis | Uji di bucket terpisah |
 | Pembayaran Sandbox | Mode Sandbox, bukan transaksi uang nyata | Tidak ada uang sungguhan yang bergerak | Ganti ke mode produksi setelah verifikasi akun |
 | Booking tunai kasir tidak masuk Laporan | Booking offline berstatus dikonfirmasi tanpa baris pembayaran; laporan menghitung pembayaran berhasil | Pendapatan tunai tidak tampil di halaman Laporan | Catat pembayaran tunai saat booking offline |
+| Respons halaman 2 sampai 3,5 detik | Fungsi serverless Vercel Hobby dan Neon gratis; jarak jaringan dari Indonesia | Halaman yang membaca database terasa lambat; cold start setelah idle bisa lebih lambat | Buka aplikasi sebelum demo; pindah ke paket atau region lebih dekat bila dipakai sungguhan |
 | Jam tutup maksimal 23:59 | Batas desain tipe `time` | Jadwal tidak bisa melewati tengah malam | Pecah menjadi dua jadwal |
 | Batas paket gratis | Vercel Hobby: rollback terbatas; Neon: kuota gratis | Pemulihan dan skala terbatas | Naik paket bila dipakai sungguhan |
 | Kesamaan kunci Midtrans dan mode produksi | Nilai bertanda Sensitive, tidak bisa diperiksa dari dashboard | Bila kunci berbeda, webhook asli ditolak (aman, konfirmasi hanya lewat polling) | Asep pastikan nilainya sama dan `MIDTRANS_IS_PRODUCTION=false` |

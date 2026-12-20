@@ -549,6 +549,19 @@ Fitur: kasir front office membuat reservasi untuk pelanggan yang datang langsung
 
 Hasil sebelum perbaikan: 5 dari 9 lulus; sesudah T-16 sampai T-18: 10 dari 10 lulus. Kontrol akses aman sejak awal; fungsi utama rusak karena kesalahan ketik nama kolom. Catatan desain: booking tunai tidak membuat baris `pembayaran`, sehingga tidak masuk halaman Laporan (pendapatan hanya dari pembayaran berhasil); ini dicatat sebagai keterbatasan di D12.
 
+### S-13. Uji kinerja sederhana (21 Desember 2026, pukul 00:59 WIB)
+
+Metode ringan sesuai Materi 14 hlm. 23: lima kali permintaan per halaman ke URL publik dari komputer Edo (Indonesia), tanpa login, tanpa beban besar. Ini observasi, bukan benchmark kapasitas.
+
+| Halaman | HTTP | Waktu respons (lima percobaan) |
+|---|---|---|
+| `/health` | 200 | 1,84 sampai 2,32 detik (rata-rata sekitar 1,96) |
+| `/` (beranda) | 200 | 3,46 sampai 3,60 detik (rata-rata sekitar 3,52) |
+| `/fields/` (daftar lapangan) | 200 | 2,06 sampai 2,11 detik (rata-rata sekitar 2,09) |
+| `/static/css/style.css` | 200 | 0,65 sampai 1,01 detik (rata-rata sekitar 0,81) |
+
+Hasil stabil antar percobaan dan semua HTTP 200. Berkas statis sekitar 0,8 detik menunjukkan sebagian waktu berasal dari jarak jaringan; halaman yang membaca database lebih lambat (2 sampai 3,5 detik) karena fungsi serverless dan Neon gratis. Kondisi awal: layanan sudah aktif (bukan idle panjang). Catatan untuk demo: buka aplikasi beberapa menit sebelum mulai agar tidak terkena cold start, dan jangan menyebut angka ini sebagai kapasitas.
+
 ## Bukti tugas Acep (E1 sampai E7)
 
 ### E1. Anti data ganda dan pesan ramah
