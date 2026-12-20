@@ -1,5 +1,5 @@
 from functools import wraps
-from flask import session, jsonify, redirect, url_for, abort
+from flask import session, jsonify, redirect, url_for, abort, request
 
 from app.database import get_db_connection
 
@@ -13,6 +13,12 @@ def cari_akun(user_id):
                 (user_id,),
             )
             return cur.fetchone()
+
+
+def json_body():
+    """Body JSON sebagai dict; bentuk lain (list, teks, kosong) dianggap kosong."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
 
 
 def sesi_valid():

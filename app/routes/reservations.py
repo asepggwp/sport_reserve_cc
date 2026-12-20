@@ -21,7 +21,7 @@ from psycopg.errors import ExclusionViolation
 from app import storage
 from app.database import get_db_connection
 from app.routes.fields import get_fields
-from app.utils import login_required, login_required_page, sesi_valid
+from app.utils import json_body, login_required, login_required_page, sesi_valid
 
 WIB = ZoneInfo("Asia/Jakarta")
 
@@ -321,7 +321,7 @@ def _method_payload(method_id, ewallet, pemilik, nomor):
 )
 @login_required
 def confirm_reservation():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     # Metode pembayaran wajib dipilih di langkah konfirmasi.
     channel_input = str(data.get("channel") or "").strip()
@@ -332,7 +332,14 @@ def confirm_reservation():
             "message": "Pilih metode pembayaran terlebih dahulu."
         }), 400
 
-    field_id = data.get("field_id")
+    try:
+        field_id = int(data.get("field_id"))
+    except (TypeError, ValueError):
+        field_id = None
+
+    if field_id is not None and not 0 < field_id < 2**31:
+        field_id = None
+
     tanggal = _parse_date(data.get("date"))
     start_time = _parse_time(data.get("start_time"))
     end_time = _parse_time(data.get("end_time"))
@@ -340,6 +347,10 @@ def confirm_reservation():
     try:
         duration = Decimal(str(data.get("duration")))
     except (ArithmeticError, ValueError):
+        duration = None
+
+    # "NaN", "Infinity", dan angka raksasa dianggap tidak valid.
+    if duration is not None and not (duration.is_finite() and duration <= 24):
         duration = None
 
     if (

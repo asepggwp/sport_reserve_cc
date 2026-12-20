@@ -21,7 +21,7 @@ from flask import Blueprint, current_app, jsonify, request, session
 from psycopg.types.json import Json
 
 from app.database import get_db_connection
-from app.utils import login_required
+from app.utils import json_body, login_required
 
 midtrans_bp = Blueprint("midtrans", __name__, url_prefix="/midtrans")
 
@@ -295,7 +295,7 @@ def _sync_from_midtrans(reservation_id):
 def notification():
     """Webhook Midtrans. Tanpa login: keamanan lewat signature_key."""
     sig_key = current_app.config.get("MIDTRANS_SIGNATURE_KEY")
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     if not sig_key or not _signature_valid(data, sig_key):
         current_app.logger.warning(
