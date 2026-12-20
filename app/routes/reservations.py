@@ -20,7 +20,7 @@ from psycopg.errors import ExclusionViolation
 from app import storage
 from app.database import get_db_connection
 from app.routes.fields import get_fields
-from app.utils import login_required, login_required_page
+from app.utils import login_required, login_required_page, sesi_valid
 
 
 reservations_bp = Blueprint(
@@ -117,7 +117,7 @@ def _get_tariff(cur, field_id, tanggal, start_time, end_time):
 
 @reservations_bp.route("/create/<int:field_id>")
 def create_reservation(field_id):
-    if "user_id" not in session:
+    if not sesi_valid():
         return redirect(url_for("auth.login_page"))
 
     field = _find_field(field_id)
