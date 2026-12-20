@@ -18,9 +18,12 @@ from app.routes.reservations import (
     _decorate,
     _expire_holds,
     _get_tariff,
+    _minutes,
+    _sekarang_wib,
     _parse_date,
     _parse_time,
 )
+from psycopg.errors import ExclusionViolation
 from app.utils import roles_required, roles_required_page
 
 
@@ -159,6 +162,8 @@ def _parse_offline_payload(data):
         return None
     if not nama or not no_telepon:
         return None
+    if len(nama) > 100 or len(no_telepon) > 20:  # sama dengan batas kolom users
+        return None
 
     return field_id, tanggal, start_time, end_time, nama, no_telepon
 
@@ -182,7 +187,7 @@ def offline_booking():
 
     field_id, tanggal, start_time, end_time, nama, no_telepon = parsed
 
-    if datetime.combine(tanggal, start_time) <= datetime.now():
+    if datetime.combine(tanggal, start_time) <= _sekarang_wib():
         return jsonify({
             "success": False,
             "message": "Jadwal yang dipilih sudah lewat."
@@ -195,88 +200,94 @@ def offline_booking():
             "message": "Silakan login terlebih dahulu."
         }), 401
 
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            _expire_holds(cur)
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _expire_holds(cur)
 
-            # Pelanggan offline dicocokkan ke akun yang sudah ada
-            # (mis. data pelanggan dari form offline); jika tidak ada,
-            # tetap memakai akun front office (kasir mencatat di strada).
-            cur.execute(
-                "SELECT id_user FROM users WHERE no_telepon = %s OR nama = %s LIMIT 1;",
-                (no_telepon, nama),
-            )
-            user_row = cur.fetchone()
-            if user_row is not None:
-                user_id = user_row["id_user"]
+                # Pelanggan offline dicocokkan ke akun customer lewat nomor telepon saja
+                # (mis. data pelanggan dari form offline); jika tidak ada,
+                # tetap memakai akun front office (kasir mencatat di strada).
+                cur.execute(
+                    "SELECT id_user FROM users WHERE no_telepon = %s AND role = 'customer' LIMIT 1;",
+                    (no_telepon,),
+                )
+                user_row = cur.fetchone()
+                if user_row is not None:
+                    user_id = user_row["id_user"]
 
-            cur.execute(
-                "SELECT id_lapangan FROM lapangan WHERE id_lapangan = %s AND status = 'aktif';",
-                (field_id,),
-            )
-            if cur.fetchone() is None:
-                abort(404)
+                cur.execute(
+                    "SELECT id_lapangan FROM lapangan WHERE id_lapangan = %s AND status = 'aktif';",
+                    (field_id,),
+                )
+                if cur.fetchone() is None:
+                    abort(404)
 
-            # Jadwal tidak boleh bertabrakan dengan slot yang sudah ada.
-            cur.execute("""
-                SELECT jam_mulai, jam_selesi
-                FROM reservasi
-                WHERE id_lapangan = %s
-                  AND tanggal = %s
-                  AND status_reservasi IN ('ditahan', 'menunggu', 'dikonfirmasi')
-                  AND (status_reservasi <> 'ditahan' OR hold_expires_at > NOW())
-                ORDER BY jam_mulai;
-            """, (field_id, tanggal))
+                # Jadwal tidak boleh bertabrakan dengan slot yang sudah ada.
+                cur.execute("""
+                    SELECT jam_mulai, jam_selesai
+                    FROM reservasi
+                    WHERE id_lapangan = %s
+                      AND tanggal = %s
+                      AND status_reservasi IN ('ditahan', 'menunggu', 'dikonfirmasi')
+                      AND (status_reservasi <> 'ditahan' OR hold_expires_at > NOW())
+                    ORDER BY jam_mulai;
+                """, (field_id, tanggal))
 
-            for row in cur.fetchall():
-                if row["jam_mulai"] < end_time and row["jam_selesi"] > start_time:
+                for row in cur.fetchall():
+                    if row["jam_mulai"] < end_time and row["jam_selesai"] > start_time:
+                        return jsonify({
+                            "success": False,
+                            "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
+                        }), 409
+
+                price_row = _get_tariff(cur, field_id, tanggal, start_time, end_time)
+                if price_row is None:
                     return jsonify({
                         "success": False,
-                        "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
-                    }), 409
+                        "message": "Tarif tidak tersedia untuk jadwal tersebut."
+                    }), 400
 
-            price_row = _get_tariff(cur, field_id, tanggal, start_time, end_time)
-            if price_row is None:
-                return jsonify({
-                    "success": False,
-                    "message": "Tarif tidak tersedia untuk jadwal tersebut."
-                }), 400
+                minutes = _minutes(end_time) - _minutes(start_time)
+                duration = Decimal(minutes) / Decimal(60)
+                harga_per_jam = Decimal(str(price_row["harga_per_jam"]))
+                total = harga_per_jam * duration
 
-            minutes = int((end_time - start_time).total_seconds() // 60)
-            duration = Decimal(minutes) / Decimal(60)
-            harga_per_jam = Decimal(str(price_row["harga_per_jam"]))
-            total = harga_per_jam * duration
-
-            cur.execute("""
-                INSERT INTO reservasi (
-                    id_user,
-                    id_lapangan,
+                cur.execute("""
+                    INSERT INTO reservasi (
+                        id_user,
+                        id_lapangan,
+                        tanggal,
+                        jam_mulai,
+                        jam_selesai,
+                        durasi_jam,
+                        harga_per_jam,
+                        total_harga,
+                        status_reservasi,
+                        hold_expires_at
+                    )
+                    VALUES (
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s, 'dikonfirmasi', NULL
+                    )
+                    RETURNING id_reservasi;
+                """, (
+                    user_id,
+                    field_id,
                     tanggal,
-                    jam_mulai,
-                    jam_selesi,
-                    durasi_jam,
+                    start_time,
+                    end_time,
+                    duration,
                     harga_per_jam,
-                    total_harga,
-                    status_reservasi,
-                    hold_expires_at
-                )
-                VALUES (
-                    %s, %s, %s, %s, %s,
-                    %s, %s, %s, 'dikonfirmasi', NULL
-                )
-                RETURNING id_reservasi;
-            """, (
-                user_id,
-                field_id,
-                tanggal,
-                start_time,
-                end_time,
-                duration,
-                harga_per_jam,
-                total,
-            ))
+                    total,
+                ))
 
-            reservation_id = cur.fetchone()["id_reservasi"]
+                reservation_id = cur.fetchone()["id_reservasi"]
+    except ExclusionViolation:
+        return jsonify({
+            "success": False,
+            "message": "Jadwal tersebut baru saja dipesan. Pilih waktu lain."
+        }), 409
 
     return jsonify({
         "success": True,

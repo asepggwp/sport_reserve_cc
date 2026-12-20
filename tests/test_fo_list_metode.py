@@ -87,6 +87,7 @@ def daftar(monkeypatch, client):
 
     monkeypatch.setattr(fo_module, "get_db_connection", connection)
     monkeypatch.setattr(fo_module, "_expire_holds", lambda cur: None)
+    monkeypatch.setattr(fo_module, "get_fields", lambda: [])  # halaman kini memuat daftar lapangan
     masuk_sebagai(client, "front_office")
     response = client.get("/fo/reservations?status=semua")
     assert response.status_code == 200
