@@ -271,7 +271,7 @@ Berikut keterbatasan dan keputusan teknis, bukan bug aplikasi.
 | Edo Rizki Firnando | Backend, SQL, keamanan | Integritas data dan anti-bentrok, bukti SQL, audit keamanan server, aturan waktu operasional, ERD final. |
 | Asep Ama Rosmana | DevOps dan fitur pencatatan | Deploy Vercel, variabel lingkungan, log dan uji rollback, perbaikan status pembayaran Midtrans, audit keamanan dan kerapian git, laporan per metode dan unduh CSV, kolom metode Front Office. |
 | Jeni Alpinatori | Frontend dan UX | Responsif mobile, tahapan wizard, halaman error 500/404, aksesibilitas dasar. |
-| Yosafat | Dokumentasi | README dan changelog. |
+| Yosafat | Dokumentasi | README. |
 | Faldy Heryanto | Wireframe | Wireframe dan perbandingannya dengan tampilan akhir. |
 
 
