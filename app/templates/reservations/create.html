@@ -439,12 +439,26 @@ endblock %} {% block content %}
           </div>
 
           <div id="paymentMessage" class="auth-message" hidden></div>
+
+          <div id="paymentRecovery" class="payment-recovery" hidden>
+            <p>Pembayaran belum dapat dimulai. Jadwal Anda tetap ditahan sampai hitung mundur habis.</p>
+            <div class="payment-recovery-actions">
+              <button type="button" class="btn-primary" id="retryPayment">Coba lagi</button>
+              <button type="button" class="btn-secondary" id="cancelPaymentReservation">Batalkan reservasi</button>
+              <a href="{{ url_for('reservations.list_reservations') }}" class="btn-secondary">Reservasi saya</a>
+            </div>
+          </div>
           
           <div id="paymentSuccessActions" hidden>
             <a
               href="{{ url_for('reservations.list_reservations') }}"
               class="btn-primary"
               >Lihat Reservasi Saya</a
+            >
+            <a
+              href="{{ url_for('reservations.create_reservation', field_id=field.id) }}"
+              class="btn-secondary"
+              >Pesan ulang</a
             >
           </div>
 

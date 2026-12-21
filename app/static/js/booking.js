@@ -1136,8 +1136,14 @@ document.addEventListener("DOMContentLoaded", function () {
         paymentReservationStatus.textContent = "Kedaluwarsa";
         paymentStatus.textContent = "Kedaluwarsa";
 
+        const payButton = document.getElementById("payMidtrans");
+        if (payButton) payButton.disabled = true;
+
+        const recovery = document.getElementById("paymentRecovery");
+        if (recovery) recovery.hidden = true;
+
         showPaymentMessage(
-          "Waktu pembayaran telah habis. Jadwal tidak lagi ditahan.",
+          "Waktu pembayaran habis. Jadwal telah dilepas.",
           true,
         );
 
