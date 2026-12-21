@@ -2,6 +2,25 @@
   var btn = document.getElementById("payMidtrans");
   if (!btn) return;
 
+  var recovery = document.getElementById("paymentRecovery");
+  var retry = document.getElementById("retryPayment");
+  var cancel = document.getElementById("cancelPaymentReservation");
+  var expiryActions = document.getElementById("paymentSuccessActions");
+
+  function resetButton(label) {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+
+  function showRecovery() {
+    if (expiryActions) expiryActions.hidden = true;
+    if (recovery) recovery.hidden = false;
+  }
+
+  function hideRecovery() {
+    if (recovery) recovery.hidden = true;
+  }
+
   function loadSnap(url, clientKey) {
     return new Promise(function (resolve, reject) {
       if (window.snap) return resolve();
@@ -20,12 +39,14 @@
     window.showPaymentMessage(text, isError);
   }
 
-  btn.addEventListener("click", async function () {
+  async function startPayment() {
     var id = window.getReservationId();
     if (!id) return;
     var label = btn.textContent;
+    if (label === "Menyiapkan pembayaran...") label = "Bayar Sekarang";
     btn.disabled = true;
     btn.textContent = "Menyiapkan pembayaran...";
+    hideRecovery();
     try {
       var res = await fetch("/midtrans/token/" + id, { method: "POST" });
       var data = await res.json().catch(function () { return {}; });
@@ -46,16 +67,50 @@
             window.location.href = "/reservations/" + id;
           }, 1500);
         },
-        onError: function () { say("Pembayaran gagal. Coba lagi.", true); },
+        onError: function () {
+          resetButton(label);
+          say("Pembayaran belum dapat dimulai. Jadwal Anda tetap ditahan sampai hitung mundur habis.", true);
+          showRecovery();
+        },
         onClose: function () {
           btn.disabled = false;
           btn.textContent = label;
         }
       });
     } catch (err) {
-      say(err.message || "Terjadi kesalahan.", true);
-      btn.disabled = false;
-      btn.textContent = label;
+      resetButton(label);
+      say("Pembayaran belum dapat dimulai. Jadwal Anda tetap ditahan sampai hitung mundur habis.", true);
+      showRecovery();
     }
-  });
+  }
+
+  btn.addEventListener("click", startPayment);
+
+  if (retry) {
+    retry.addEventListener("click", startPayment);
+  }
+
+  if (cancel) {
+    cancel.addEventListener("click", async function () {
+      var id = window.getReservationId();
+      if (!id) return;
+      cancel.disabled = true;
+      try {
+        var res = await fetch("/reservations/" + id + "/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success) {
+          say(data.message || "Reservasi belum dapat dibatalkan. Silakan coba lagi.", true);
+          return;
+        }
+        window.location.href = "/reservations/";
+      } catch {
+        say("Reservasi belum dapat dibatalkan. Periksa koneksi lalu coba lagi.", true);
+      } finally {
+        cancel.disabled = false;
+      }
+    });
+  }
 })();
