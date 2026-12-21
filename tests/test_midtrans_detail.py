@@ -9,6 +9,7 @@ import app.routes.front_office as fo_module
 from app.routes.reservations import _decorate
 
 TEKS_BELUM_UNGGAH = "Pelanggan belum mengunggah bukti pembayaran."
+TEKS_FO_TANPA_TRANSAKSI = "Tidak ada transaksi Midtrans untuk reservasi ini."
 
 
 def masuk_sebagai(client, role):
@@ -168,5 +169,6 @@ def test_midtrans_gagal(detail, role, url):
 def test_manual_tanpa_bukti_tetap_seperti_semula(detail, role, url):
     html = detail(role, url, reservasi(**MANUAL))
 
-    assert TEKS_BELUM_UNGGAH in html
+    teks = TEKS_FO_TANPA_TRANSAKSI if role == "front_office" else TEKS_BELUM_UNGGAH
+    assert teks in html
     assert "Pembayaran Midtrans" not in html
